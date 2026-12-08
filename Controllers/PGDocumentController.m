@@ -689,6 +689,10 @@ extern	const NSString* const	PGUseEntireScreenWhenInFullScreenKey;
 		_loadingThumbnailResult = nil;
 	}
 }
+- (BOOL)showsLoadingProgress	//	2026/12/08 added
+{
+	return _loadingNesting > 0;
+}
 - (void)endLoadingProgress	//	2026/10/28 added
 {
 	NSParameterAssert(_loadingNesting);
@@ -1395,21 +1399,28 @@ HandlePostEnterFullScreen(PGFloatingPanelController *panel, BeforeState state) {
 
 //	MARK: - <NSMenuDelegate>
 
+- (BOOL)menuHasKeyEquivalent:(NSMenu *)menu forEvent:(NSEvent *)event target:(id *)target action:(SEL *)action	//	2026/12/08 added
+{
+	//	the recent documents have no key equivalents; otherwise the menu was
+	//	made again for every key press, which looks up the name of every
+	//	recent document on disk (slow on a busy network volume)
+	return NO;
+}
 - (void)menuNeedsUpdate:(NSMenu *)recentDocumentsMenu
 {
 	[recentDocumentsMenu removeAllItems];
 	BOOL addedAnyItems = NO;	//	could be replaced by testing "if(0 != [recentDocumentsMenu numberOfItems])" instead of "if(addedAnyItems)"
 	NSArray<PGDisplayableIdentifier*> *const identifiers = self.recentDocumentIdentifiers;
+	//	2026/12/08 each name is looked up once (it may access the disk)
+	NSMutableArray *const names = [NSMutableArray arrayWithCapacity:identifiers.count];
+	for(PGDisplayableIdentifier *const identifier in identifiers) [names addObject:identifier.displayName ?: (id)NSNull.null];
+	NSCountedSet *const nameCounts = [[NSCountedSet alloc] initWithArray:names];
+	NSUInteger i = 0;
 	for(PGDisplayableIdentifier *const identifier in identifiers) {
+		NSString *const name = names[i++];
 		if(!identifier.URL)
 			continue; // Make sure the URLs are valid.
-		BOOL uniqueName = YES;
-		NSString *const name = identifier.displayName;
-		for(PGDisplayableIdentifier *const comparisonIdentifier in identifiers) {
-			if(comparisonIdentifier == identifier || !PGEqualObjects(comparisonIdentifier.displayName, name)) continue;
-			uniqueName = NO;
-			break;
-		}
+		BOOL const uniqueName = [nameCounts countForObject:name] <= 1;	//	2026/12/08 was a nested loop
 #if __has_feature(objc_arc)
 		NSMenuItem *const item = [[NSMenuItem alloc] initWithTitle:@"" action:@selector(openRecentDocument:) keyEquivalent:@""];
 #else

@@ -112,6 +112,8 @@ StringAtDepth(NSInteger depth) {
 @property (nonatomic, assign) BOOL addedLoadingThumbnail;	//	2026/10/28 added
 @property (nonatomic, assign) BOOL deferred;	//	2026/10/28 added: not loaded with its folder
 @property (nonatomic, assign) BOOL triedDeferredThumbnail;	//	2026/10/28 added
+@property (nonatomic, assign) BOOL parsingInBackground;	//	2026/12/08 added
+@property (nonatomic, assign) BOOL backgroundParsingFailed;	//	2026/12/08 added: it's loaded when it's needed
 
 - (void)_threaded_setError:(NSError *)error forNode:(PGNode *)node;
 - (void)_updateThumbnailsOfChildren;
@@ -211,11 +213,62 @@ PGThumbnailOfFirstImageInArchive(NSString *path, CGFloat maxPixelSize)
 	}];
 	[dc endLoadingProgress];
 }
+//	2026/12/08 added: archives parsed on a background queue, by path, for -load
+static NSMutableDictionary<NSString *, XADArchive *> *PGParsedArchives;
+
+- (PGContainerAdapter *)sortedFirstDeferredArchive
+{
+	if(_deferred) return _parsingInBackground || _backgroundParsingFailed ? nil : self;
+	return [super sortedFirstDeferredArchive];
+}
+- (void)loadDeferredArchiveInBackground:(void (^)(void))completion
+{
+	NSParameterAssert(_deferred && !_parsingInBackground);
+	_parsingInBackground = YES;
+	NSString *const path = self.dataProvider.identifier.URL.path;	//	cached, not resolved
+	__weak PGArchiveAdapter *const weakSelf = self;
+	dispatch_async(PGResourceAdapter.backgroundLoadingQueue, ^{
+		XADArchive *archive = nil;
+		@autoreleasepool {
+			XADError error = XADNoError;
+			//	without a delegate: one that needs a password fails here and is
+			//	loaded when it's needed instead
+			@try {
+				archive = [[XADArchive alloc] initWithFile:path delegate:nil error:&error];
+			} @catch(id exception) {
+				archive = nil;
+			}
+			if(error != XADNoError || archive.isCorrupted) archive = nil;
+		}
+		[PGResourceAdapter performOnMainQueueWhenNotLoading:^{
+			PGArchiveAdapter *const strongSelf = weakSelf;
+			strongSelf.parsingInBackground = NO;
+			if(!archive) strongSelf.backgroundParsingFailed = YES;
+			if(archive && strongSelf.deferred && strongSelf.node.resourceAdapter == strongSelf && strongSelf.document) {
+				strongSelf.deferred = NO;
+				PGNode *const node = strongSelf.node;
+				if(!PGParsedArchives) PGParsedArchives = [NSMutableDictionary dictionary];
+				PGParsedArchives[path] = archive;
+				[PGResourceAdapter performWithoutLoadingDeferredContainers:^{
+					[PGResourceAdapter reloadNodeIgnoringMaxDepth:node];	//	replaces this adapter
+				}];
+				[PGParsedArchives removeObjectForKey:path];
+			}
+			completion();
+		}];
+	});
+}
 - (BOOL)loadDeferredChildrenIfAllowed
 {
 	if(!_deferred || ![PGResourceAdapter loadsDeferredContainerOfNode:self.node]) return NO;	//	2026/11/02 was +loadsDeferredContainers
 	[self _loadDeferredArchive];
 	return YES;
+}
+- (BOOL)isDeferredContainerOfIdentifier:(PGResourceIdentifier *)ident	//	2026/12/08 added
+{
+	if(_deferred) for(PGResourceIdentifier *superident = ident.superidentifier; superident; superident = superident.superidentifier)
+		if([self.node.identifier isEqual:superident]) return YES;
+	return NO;
 }
 - (PGNode *)nodeForIdentifier:(PGResourceIdentifier *)ident
 {
@@ -455,6 +508,10 @@ PGThumbnailOfFirstImageInArchive(NSString *path, CGFloat maxPixelSize)
 													 entry:[dataProvider entry]
 												  delegate:self
 													 error:&error];
+		} else if(ident.isFileIdentifier && PGParsedArchives[ident.URL.path]) {	//	2026/12/08 added
+			_archive = PGParsedArchives[ident.URL.path];
+			[PGParsedArchives removeObjectForKey:ident.URL.path];
+			_archive.delegate = self;
 		} else if(ident.isFileIdentifier)
 			_archive = [[XADArchive alloc] initWithFile:ident.URL.path
 											   delegate:self

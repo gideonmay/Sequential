@@ -251,6 +251,7 @@ typedef NS_ENUM(NSUInteger, PGImageScaleConstraint) {
 - (void)beginLoadingProgressWithName:(NSString *)name;
 - (void)endLoadingProgress;
 - (void)noteLoadingProgressForPath:(NSString *)path;
+@property (readonly) BOOL showsLoadingProgress;	//	2026/12/08 added: between -begin... and -endLoadingProgress
 @property (readonly) BOOL loadingProgressStopped;	//	the user clicked Stop
 //	the panel shows a strip of recently loaded images; thumbnails are created
 //	on a background queue and are only wanted every so often

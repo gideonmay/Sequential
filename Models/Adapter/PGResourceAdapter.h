@@ -141,6 +141,19 @@ typedef NS_ENUM(NSInteger, PGRecursionPolicy) {
 - (void)addChildrenToMenu:(NSMenu *)menu;
 
 - (PGNode *)nodeForIdentifier:(PGResourceIdentifier *)ident;
+//	2026/12/08 added: a folder or archive that isn't loaded yet and contains ident
+- (BOOL)isDeferredContainerOfIdentifier:(PGResourceIdentifier *)ident;
+- (BOOL)hasDeferredContainerOfIdentifier:(PGResourceIdentifier *)ident;	//	self or a descendant
+//	2026/12/08 added: the first folder (in sorted order) that waits to be loaded
+//	in the background (a PGFolderAdapter), nil if there's none
+- (PGContainerAdapter *)sortedFirstDeferredFolder;
+//	2026/12/08 added: the same for archives (a PGArchiveAdapter)
+- (PGContainerAdapter *)sortedFirstDeferredArchive;
+//	2026/12/08 added: serial (the volume may serve one request at a time)
++ (dispatch_queue_t)backgroundLoadingQueue;
+//	2026/12/08 added: on the main queue, once the Loading panel isn't shown
+//	(its modal session runs main queue blocks while something else loads)
++ (void)performOnMainQueueWhenNotLoading:(void (^)(void))block;
 - (PGNode *)sortedViewableNodeFirst:(BOOL)flag;
 - (PGNode *)sortedViewableNodeFirst:(BOOL)flag stopAtNode:(PGNode *)descendent includeSelf:(BOOL)includeSelf;
 - (PGNode *)sortedViewableNodeNext:(BOOL)flag;

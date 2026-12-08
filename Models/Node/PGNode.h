@@ -96,6 +96,7 @@ typedef NS_ENUM(NSUInteger, PGNodeStatus) {
 - (void)becomeViewed;
 - (void)readIfNecessary;
 - (void)setIsReading:(BOOL)reading;	//	2023/10/21
+@property (readonly) BOOL isReading;	//	2026/12/08 added
 - (void)readFinishedWithImageRep:(NSImageRep *)aRep;
 
 - (void)removeFromDocument;

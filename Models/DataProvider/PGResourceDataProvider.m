@@ -73,6 +73,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 } */
 
 - (id)valueForResourceKey:(NSURLResourceKey)key {
+	id const prefetched = _resourceValues[key];	//	2026/12/08 added
+	if(prefetched) return prefetched;
 	NSError* error = nil;
 	id value = nil;
 	if(![_identifier.URL getResourceValue:&value forKey:key error:&error] || error)
@@ -106,6 +108,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 }
 - (uint64_t)dataByteSize
 {
+	if(_resourceValues) return [_resourceValues[NSURLFileSizeKey] unsignedLongLongValue];	//	2026/12/08 added (nil for folders)
 	return (uint64_t) [[self valueForFMAttributeName:NSFileSize] unsignedLongValue];
 }
 - (NSData *)fourCCData	//	2026/10/28 added
@@ -145,10 +148,12 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 
 - (NSDate *)dateModified
 {
+	if(_resourceValues[NSURLContentModificationDateKey]) return _resourceValues[NSURLContentModificationDateKey];	//	2026/12/08 added
 	return [self valueForFMAttributeName:NSFileModificationDate];
 }
 - (NSDate *)dateCreated
 {
+	if(_resourceValues[NSURLCreationDateKey]) return _resourceValues[NSURLCreationDateKey];	//	2026/12/08 added
 	return [self valueForFMAttributeName:NSFileCreationDate];
 }
 
@@ -156,6 +161,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 
 - (BOOL)hasData
 {
+	if(_resourceValues[NSURLIsRegularFileKey]) return [_resourceValues[NSURLIsRegularFileKey] boolValue];	//	2026/12/08 added
 	return PGEqualObjects([self valueForFMAttributeName:NSFileType], NSFileTypeRegular);
 }
 /* - (NSNumber *)dataLength

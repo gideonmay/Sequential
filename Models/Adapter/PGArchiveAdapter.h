@@ -40,4 +40,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 
 - (NSArray *)nodesUnderPath:(NSString *)path parentAdapter:(PGContainerAdapter *)parent remainingIndexes:(NSMutableIndexSet *)indexes;
 
+//	2026/12/08 added: parses the archive on a background queue, then makes its
+//	nodes (unless it was loaded meanwhile); completion is called on the main queue
+- (void)loadDeferredArchiveInBackground:(void (^)(void))completion;
+
 @end

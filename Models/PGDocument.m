@@ -27,6 +27,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 // Models
 #import "PGNode.h"
 #import "PGContainerAdapter.h"
+#import "PGFolderAdapter.h"	//	2026/12/08 added
+#import "PGArchiveAdapter.h"	//	2026/12/08 added
 #import "PGGenericImageAdapter.h"
 #import "PGResourceIdentifier.h"
 #import "PGSubscription.h"
@@ -80,6 +82,10 @@ NSString *const PGDocumentUpdateRecursivelyKey = @"PGDocumentUpdateRecursively";
 @property (nonatomic, assign) NSUInteger processingNodeCount;
 @property (nonatomic, strong) NSUndoManager *undoManager;	//	2026/10/28 added
 @property (nonatomic, assign) BOOL sortedChildrenChanged;
+@property (nonatomic, assign) BOOL loadsInBackground;	//	2026/12/08 added: once it has a window
+@property (nonatomic, assign) BOOL backgroundLoadScheduled;	//	2026/12/08 added
+@property (nonatomic, assign) BOOL loadingInBackground;	//	2026/12/08 added
+@property (nonatomic, strong) NSMutableArray<PGResourceIdentifier *> *identifiersNeedingBookmarkData;	//	2026/12/08 added
 
 - (PGNode *)_initialNode;
 - (void)_setInitialIdentifier:(PGResourceIdentifier *)ident;
@@ -157,6 +163,9 @@ NSString *const PGDocumentUpdateRecursivelyKey = @"PGDocumentUpdateRecursively";
 #endif
 	[_displayController setActiveDocument:self closeIfAppropriate:NO];
 	[_displayController synchronizeWindowTitleWithDocumentName];
+	//	2026/12/08 the subfolders and archives are loaded in the background
+	self.loadsInBackground = !!controller;
+	if(controller) [self _loadInBackgroundAfterDelay:0.0];
 }
 - (BOOL)isOnline
 {
@@ -255,20 +264,15 @@ NSString *const PGDocumentUpdateRecursivelyKey = @"PGDocumentUpdateRecursively";
 	[self.displayController showWindow:self];
 	if(new && !_openedBookmark) {
 		PGBookmark *const bookmark = [[PGBookmarkController sharedBookmarkController] bookmarkForIdentifier:self.rootIdentifier];
-		//	2026/12/08 the bookmark is offered when its page, or the archive it's
-		//	in, is in the document; the archive is loaded when it's opened.
+		//	2026/12/08 the bookmark is offered when its page, or the archive or
+		//	folder it's in, is in the document; that is loaded when it's opened.
 		//	Loading it here delayed the window (eg, ~15 s for an uncached RAR
 		//	archive on a slow network volume)
 		__block BOOL inDocument = NO;
 		if(bookmark) [PGResourceAdapter performWithoutLoadingDeferredContainers:^{
+			//	2026/12/08 or in a folder or archive that isn't loaded yet
 			PGResourceAdapter *const root = self.node.resourceAdapter;
-			inDocument = !![root nodeForIdentifier:bookmark.fileIdentifier];
-			//	the archive it's in counts only while that isn't loaded (once it
-			//	is, the page itself would have been found)
-			for(PGResourceIdentifier *ident = bookmark.fileIdentifier.superidentifier; ident && !inDocument; ident = ident.superidentifier) {
-				PGResourceAdapter *const adapter = [root nodeForIdentifier:ident].resourceAdapter;
-				inDocument = adapter.isContainer && !((PGContainerAdapter *)adapter).unsortedChildren;
-			}
+			inDocument = [root nodeForIdentifier:bookmark.fileIdentifier] || [root hasDeferredContainerOfIdentifier:bookmark.fileIdentifier];
 		}];
 		if(inDocument) [self.displayController offerToOpenBookmark:bookmark];
 	}
@@ -276,6 +280,86 @@ NSString *const PGDocumentUpdateRecursivelyKey = @"PGDocumentUpdateRecursively";
 - (void)close
 {
 	[self _closeWithFileSystemObjectDeleted:NO];
+}
+
+//	MARK: -	2026/12/08 added: subfolders, then archives, are loaded in the
+//	background, one at a time, in sorted order (see -[PGFolderAdapter
+//	shouldRecursivelyCreateChildren] and -[PGArchiveAdapter shouldRecursivelyCreateChildren])
+
+- (void)noteDeferredFolder
+{
+	if(self.loadsInBackground) [self _loadInBackgroundAfterDelay:0.0];
+}
+- (void)noteIdentifiersNeedingBookmarkData:(NSArray<PGResourceIdentifier *> *)identifiers
+{
+	if(!identifiers.count) return;
+	if(!self.identifiersNeedingBookmarkData) self.identifiersNeedingBookmarkData = [NSMutableArray array];
+	[self.identifiersNeedingBookmarkData addObjectsFromArray:identifiers];
+	if(self.loadsInBackground) [self _loadInBackgroundAfterDelay:0.0];
+}
+- (void)_makeBookmarkDataInBackground:(void (^)(void))completion
+{
+	//	the files of a folder that was scanned on the main thread: without
+	//	bookmark data, a file that's renamed would lose its node (see
+	//	-[PGAliasIdentifier isEqual:])
+	NSRange const range = NSMakeRange(0, MIN(self.identifiersNeedingBookmarkData.count, (NSUInteger)100));
+	NSArray<PGResourceIdentifier *> *const identifiers = [self.identifiersNeedingBookmarkData subarrayWithRange:range];
+	[self.identifiersNeedingBookmarkData removeObjectsInRange:range];
+	NSMutableArray *const URLs = [NSMutableArray arrayWithCapacity:identifiers.count];
+	for(PGResourceIdentifier *const ident in identifiers) [URLs addObject:ident.URLNeedingBookmarkData ?: (id)NSNull.null];
+	dispatch_async(PGResourceAdapter.backgroundLoadingQueue, ^{
+		NSMutableArray *const bookmarks = [NSMutableArray arrayWithCapacity:URLs.count];
+		for(id const URL in URLs) @autoreleasepool {
+			NSData *const bookmark = URL == NSNull.null ? nil : [(NSURL *)URL bookmarkDataWithOptions:NSURLBookmarkCreationMinimalBookmark
+				includingResourceValuesForKeys:nil relativeToURL:nil error:NULL];
+			[bookmarks addObject:bookmark ?: (id)NSNull.null];
+		}
+		dispatch_async(dispatch_get_main_queue(), ^{
+			[identifiers enumerateObjectsUsingBlock:^(PGResourceIdentifier *ident, NSUInteger i, BOOL *stop) {
+				if(bookmarks[i] != NSNull.null && [ident.URLNeedingBookmarkData isEqual:URLs[i]]) [ident setBookmarkDataIfNeeded:bookmarks[i]];
+			}];
+			completion();
+		});
+	});
+}
+- (void)_loadInBackgroundAfterDelay:(NSTimeInterval)delay
+{
+	if(self.backgroundLoadScheduled || self.loadingInBackground) return;
+	self.backgroundLoadScheduled = YES;
+	__weak PGDocument *const weakSelf = self;
+	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+		PGDocument *const strongSelf = weakSelf;
+		strongSelf.backgroundLoadScheduled = NO;
+		[strongSelf _loadNextInBackground];
+	});
+}
+- (void)_loadNextInBackground
+{
+	if(!self.loadsInBackground) return;
+	//	waits while the page is being read (the volume may serve one request at
+	//	a time) and while something is loaded with the Loading panel (whose modal
+	//	session runs this)
+	if([PGDocumentController sharedDocumentController].showsLoadingProgress || self.displayController.activeNode.isReading)
+		return [self _loadInBackgroundAfterDelay:0.25];
+	__weak PGDocument *const weakSelf = self;
+	void (^const completion)(void) = ^{
+		PGDocument *const strongSelf = weakSelf;
+		strongSelf.loadingInBackground = NO;
+		[strongSelf _loadInBackgroundAfterDelay:0.0];
+	};
+	if(self.identifiersNeedingBookmarkData.count) {
+		self.loadingInBackground = YES;
+		return [self _makeBookmarkDataInBackground:completion];
+	}
+	//	the folders first, then the archives (their pages are counted once
+	//	they're loaded)
+	PGResourceAdapter *const root = self.node.resourceAdapter;
+	PGFolderAdapter *const folder = (PGFolderAdapter *)root.sortedFirstDeferredFolder;
+	PGArchiveAdapter *const archive = folder ? nil : (PGArchiveAdapter *)root.sortedFirstDeferredArchive;
+	if(!folder && !archive) return;
+	self.loadingInBackground = YES;
+	if(folder) [folder loadDeferredFolderInBackground:completion];
+	else [archive loadDeferredArchiveInBackground:completion];
 }
 
 //	MARK: -	2026/10/28 added: changes to the files that can be undone

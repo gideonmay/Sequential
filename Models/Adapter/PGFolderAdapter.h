@@ -27,5 +27,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 @interface PGFolderAdapter : PGContainerAdapter
 
 - (void)createChildren;
+//	2026/12/08 added: scans the folder on a background queue and makes its
+//	nodes (unless it was loaded meanwhile); completion is called on the main queue
+- (void)loadDeferredFolderInBackground:(void (^)(void))completion;
 
 @end

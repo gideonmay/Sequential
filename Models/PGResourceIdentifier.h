@@ -52,6 +52,10 @@ extern NSString *const PGDisplayableIdentifierDisplayNameDidChangeNotification;
 - (NSURL *)superURLByFollowingAliases:(BOOL)flag; // Our URL, or our superidentifier's otherwise.
 - (NSURL *)URLByFollowingAliases:(BOOL)flag;
 - (NSString *)storedPath;	//	2026/12/08 added: the file's path without resolving it (no disk access), nil if it isn't a file
+//	2026/12/08 added: a file identifier made from a folder scan has no bookmark
+//	data until it's needed or set here (made on a background queue)
+@property (readonly) NSURL *URLNeedingBookmarkData;	//	nil when it has one
+- (void)setBookmarkDataIfNeeded:(NSData *)bookmark;
 
 - (PGSubscription *)subscriptionWithDescendents:(BOOL)flag;
 
@@ -153,5 +157,8 @@ extern NSUInteger PGFinderTagLabel(NSString *tag, NSArray<NSString *> *labels);	
 
 @property(readonly) PGResourceIdentifier *PG_resourceIdentifier;
 @property(readonly) PGDisplayableIdentifier *PG_displayableIdentifier;
+//	2026/12/08 added: without disk access, for a folder scan (with the file's
+//	localized name); its bookmark data is made when it's needed
+- (PGDisplayableIdentifier *)PG_displayableIdentifierWithBookmarkData:(NSData *)bookmark naturalDisplayName:(NSString *)name;
 
 @end

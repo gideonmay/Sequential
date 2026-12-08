@@ -113,7 +113,9 @@ extern NSString *const PGDocumentUpdateRecursivelyKey;
 
 //	2026/10/28 added: changes to the files that can be undone with Edit > Undo
 @property (readonly) NSUndoManager *undoManager;
-@property (nonatomic, assign) BOOL hasDeferredArchives;	//	2026/10/28 added: some archives weren't loaded with their folder
+@property (nonatomic, assign) BOOL hasDeferredArchives;	//	2026/10/28 added: some archives (2026/12/08 or folders) weren't loaded with their folder
+- (void)noteDeferredFolder;	//	2026/12/08 added: a folder waits to be loaded in the background
+- (void)noteIdentifiersNeedingBookmarkData:(NSArray<PGResourceIdentifier *> *)identifiers;	//	2026/12/08 added: made in the background
 @property (nonatomic, assign) NSInteger tagFilter;	//	2026/10/28 added: the label number of the Finder tag the pages must have, PGAnyTagFilter, or 0 (not saved)
 - (void)moveNodesToTrash:(NSArray<PGNode *> *)nodes;	//	files on disk only; beeps if there are none
 - (BOOL)setFinderTags:(NSArray<NSString *> *)tags ofNode:(PGNode *)node actionName:(NSString *)actionName;

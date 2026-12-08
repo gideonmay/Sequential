@@ -41,6 +41,8 @@ NSString *const PGDisplayableIdentifierDisplayNameDidChangeNotification = @"PGDi
 @interface PGDisplayableIdentifier ()
 
 @property (nonatomic, copy) NSArray<NSNumber *> *cachedTagLabels;	//	2026/10/28 added
+@property (nonatomic, copy) NSString *prefetchedNaturalDisplayName;	//	2026/12/08 added: from a folder scan, while the URL is prefetchedNameURL
+@property (nonatomic, strong) NSURL *prefetchedNameURL;	//	2026/12/08 added
 
 - (instancetype)initWithIdentifier:(PGResourceIdentifier *)ident NS_DESIGNATED_INITIALIZER;
 - (instancetype)initWithCoder:(NSCoder *)coder;//NS_DESIGNATED_INITIALIZER;
@@ -73,6 +75,7 @@ NSString *const PGDisplayableIdentifierDisplayNameDidChangeNotification = @"PGDi
 
 - (instancetype)initWithData:(NSData *)data NS_DESIGNATED_INITIALIZER;
 - (instancetype)initWithURL:(NSURL *)URL; // Must be a file URL.
+- (instancetype)initWithFileURLCreatingBookmarkLater:(NSURL *)URL NS_DESIGNATED_INITIALIZER;	//	2026/12/08 added
 - (instancetype)initWithCoder:(NSCoder *)coder NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 //- (void)clearCache;
@@ -202,6 +205,11 @@ NSString *const PGDisplayableIdentifierDisplayNameDidChangeNotification = @"PGDi
 {
 	return nil;
 }
+- (NSURL *)URLNeedingBookmarkData	//	2026/12/08 added
+{
+	return nil;
+}
+- (void)setBookmarkDataIfNeeded:(NSData *)bookmark {}	//	2026/12/08 added
 - (BOOL)getRef:(out FSRef *)outRef byFollowingAliases:(BOOL)flag
 {
 	return NO;
@@ -358,6 +366,7 @@ NSString *const PGDisplayableIdentifierDisplayNameDidChangeNotification = @"PGDi
 #endif
 
 	NSURL *const URL = self.URL;
+	if(self.prefetchedNaturalDisplayName && [URL isEqual:self.prefetchedNameURL]) return self.prefetchedNaturalDisplayName;	//	2026/12/08 added
 #if 1
 	if(!URL)
 		return [NSString string];
@@ -461,6 +470,7 @@ NSString *const PGDisplayableIdentifierDisplayNameDidChangeNotification = @"PGDi
 }
 - (void)noteNaturalDisplayNameDidChange
 {
+	self.prefetchedNaturalDisplayName = nil;	//	2026/12/08 added
 	if(_postsNotifications && !_customDisplayName) [self PG_postNotificationName:PGDisplayableIdentifierDisplayNameDidChangeNotification];
 }
 
@@ -533,6 +543,14 @@ NSString *const PGDisplayableIdentifierDisplayNameDidChangeNotification = @"PGDi
 - (NSString *)storedPath	//	2026/12/08 added
 {
 	return _identifier.storedPath;
+}
+- (NSURL *)URLNeedingBookmarkData	//	2026/12/08 added
+{
+	return _identifier.URLNeedingBookmarkData;
+}
+- (void)setBookmarkDataIfNeeded:(NSData *)bookmark	//	2026/12/08 added
+{
+	[_identifier setBookmarkDataIfNeeded:bookmark];
 }
 /* - (BOOL)getRef:(out FSRef *)outRef byFollowingAliases:(BOOL)flag
 {
@@ -663,6 +681,26 @@ NSString *const PGDisplayableIdentifierDisplayNameDidChangeNotification = @"PGDi
 	return self;
 }
 
+- (instancetype)initWithFileURLCreatingBookmarkLater:(NSURL *)URL	//	2026/12/08 added
+{
+	NSParameterAssert(URL.isFileURL);
+	if((self = [super init])) _cachedURL = URL;
+	return self;
+}
+- (NSURL *)URLNeedingBookmarkData	//	2026/12/08 added
+{
+	return _bookmark ? nil : _cachedURL;
+}
+- (void)setBookmarkDataIfNeeded:(NSData *)bookmark	//	2026/12/08 added
+{
+	if(!_bookmark) _bookmark = bookmark;
+}
+- (NSData *)bookmarkData	//	2026/12/08 added: made when it's needed (it costs a request per file on a network volume)
+{
+	if(!_bookmark && _cachedURL)
+		_bookmark = [_cachedURL bookmarkDataWithOptions:NSURLBookmarkCreationMinimalBookmark includingResourceValuesForKeys:nil relativeToURL:nil error:NULL];
+	return _bookmark;
+}
 - (void)cacheURL:(NSURL *)URL
 {
 	BOOL const urlDidChange = (nil != _cachedURL || nil != URL) && ![_cachedURL isEqual:URL];
@@ -689,7 +727,7 @@ NSString *const PGDisplayableIdentifierDisplayNameDidChangeNotification = @"PGDi
 	//	the path in the bookmark data is read without resolving it, which
 	//	accesses the disk (several slow requests on a network volume)
 	if(_cachedURL) return _cachedURL.path;
-	return _bookmark ? [NSURL resourceValuesForKeys:@[NSURLPathKey] fromBookmarkData:_bookmark][NSURLPathKey] : nil;
+	return self.bookmarkData ? [NSURL resourceValuesForKeys:@[NSURLPathKey] fromBookmarkData:self.bookmarkData][NSURLPathKey] : nil;
 }
 - (BOOL)hasTarget
 {
@@ -707,16 +745,18 @@ NSString *const PGDisplayableIdentifierDisplayNameDidChangeNotification = @"PGDi
 - (NSURL *)URLByFollowingAliases:(BOOL)flag
 {
 #if 1
-	NSParameterAssert(_bookmark);
-	if(!_bookmark)
-		return nil;
-
-	if(!flag && _cachedURL)
+	if(!flag && _cachedURL)	//	2026/12/08 moved up: the bookmark data may not have been made yet
 	#if __has_feature(objc_arc)
 		return _cachedURL;
 	#else
 		return [[_cachedURL retain] autorelease];
 	#endif
+
+	NSData *const bookmark = self.bookmarkData;	//	2026/12/08 was _bookmark
+	//	2026/12/08 none when the file was moved or deleted before it was made:
+	//	the URL from the folder scan
+	if(!bookmark)
+		return _cachedURL;
 
 	BOOL bookmarkDataIsStale = NO;
 	NSError* error = nil;
@@ -728,7 +768,7 @@ NSString *const PGDisplayableIdentifierDisplayNameDidChangeNotification = @"PGDi
 	//	NB: the entry in the Recent Items sub-menu will not be displayed
 	//	if it refers to a file server that isn't mounted because AppKit
 	//	will remove it from the entries in the Recent Items sub-menu.
-	NSURL* url = [NSURL URLByResolvingBookmarkData:_bookmark
+	NSURL* url = [NSURL URLByResolvingBookmarkData:bookmark
 										   options:(NSURLBookmarkResolutionWithoutUI | NSURLBookmarkResolutionWithoutMounting)
 									 relativeToURL:nil
 							   bookmarkDataIsStale:&bookmarkDataIsStale
@@ -793,8 +833,8 @@ NSString *const PGDisplayableIdentifierDisplayNameDidChangeNotification = @"PGDi
 {
 	[super encodeWithCoder:aCoder];
 
-	NSParameterAssert(_bookmark);
-	[aCoder encodeDataObject:_bookmark];
+	NSData *const bookmark = self.bookmarkData;	//	2026/12/08 was _bookmark
+	[aCoder encodeDataObject:bookmark ? bookmark : [NSData data]];	//	2026/12/08 none when the file was moved or deleted before it was made
 }
 
 //	MARK: - <NSObject>
@@ -1020,6 +1060,15 @@ NSString *const PGDisplayableIdentifierDisplayNameDidChangeNotification = @"PGDi
 #else
 	return [[[PGDisplayableIdentifier alloc] initWithIdentifier:[self PG_resourceIdentifier]] autorelease];
 #endif
+}
+- (PGDisplayableIdentifier *)PG_displayableIdentifierWithBookmarkData:(NSData *)bookmark naturalDisplayName:(NSString *)name	//	2026/12/08 added
+{
+	PGAliasIdentifier *const alias = [[PGAliasIdentifier alloc] initWithFileURLCreatingBookmarkLater:self];
+	[alias setBookmarkDataIfNeeded:bookmark];
+	PGDisplayableIdentifier *const ident = [[PGDisplayableIdentifier alloc] initWithIdentifier:alias];
+	ident.prefetchedNameURL = self;
+	ident.prefetchedNaturalDisplayName = [name PG_stringByReplacingOccurrencesOfCharactersInSet:NSCharacterSet.newlineCharacterSet withString:[NSString string]];
+	return ident;
 }
 
 @end

@@ -64,7 +64,9 @@ macOS 27 or later. Changes compared to chuchusoft's 2.6.0:
 - videos (MP4, MOV, ...) in folders are played, also in the slideshow
 - folders on network volumes open much faster; archives in a folder are
   only opened when they're needed; the first image of a folder of archives is
-  shown much sooner, and ZIP/CBZ archives open faster on slow volumes
+  shown much sooner, and ZIP/CBZ archives open faster on slow volumes;
+  subfolders and archives are loaded in the background, so the page count
+  grows to the total
 - Page Down and Page Up go to the next and previous folder or archive
 - the Keyboard Shortcuts help page lists all shortcuts
 - fixed a crash when pressing a key whose menu shortcut has no target

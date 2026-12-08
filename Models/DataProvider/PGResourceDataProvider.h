@@ -49,6 +49,10 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 - (id)valueForResourceKey:(NSURLResourceKey)key;
 - (id)valueForFMAttributeName:(NSString *)name;
 
+//	2026/12/08 added: values fetched with the folder listing (PGFolderScanKeys()),
+//	used instead of asking the file system again; nil when there are none
+@property (nonatomic, copy) NSDictionary<NSURLResourceKey, id> *resourceValues;
+
 @end
 
 #endif /* PGResourceDataProvider_h */

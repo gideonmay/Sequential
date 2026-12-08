@@ -285,6 +285,10 @@ PGNodeMenuDelegate(void)
 {
 	if((PGNodeLoadingOrReading & _status) == PGNodeReading) [_resourceAdapter read];
 }
+- (BOOL)isReading	//	2026/12/08 added
+{
+	return !!(PGNodeReading & _status);
+}
 - (void)setIsReading:(BOOL)reading {	//	2023/10/21
 	NSParameterAssert((PGNodeLoadingOrReading & _status) == PGNodeNothing ||
 						(PGNodeLoadingOrReading & _status) == PGNodeReading);

@@ -30,6 +30,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #import "PGContainerAdapter.h"
 #import "PGResourceIdentifier.h"
 #import "PGDataProvider.h"
+#import "PGDocumentController.h"	//	2026/12/08 added
 
 // Other Sources
 #import "PGAppKitAdditions.h"
@@ -401,6 +402,39 @@ static NSUInteger PGSuspendedLoadingDeferredContainers = 0;	//	2026/12/08 added
 - (PGNode *)nodeForIdentifier:(PGResourceIdentifier *)ident
 {
 	return PGEqualObjects(ident, self.node.identifier) ? self.node : nil;
+}
+- (BOOL)isDeferredContainerOfIdentifier:(PGResourceIdentifier *)ident	//	2026/12/08 added
+{
+	return NO;
+}
+- (BOOL)hasDeferredContainerOfIdentifier:(PGResourceIdentifier *)ident	//	2026/12/08 added
+{
+	return [self isDeferredContainerOfIdentifier:ident];
+}
+- (PGContainerAdapter *)sortedFirstDeferredFolder	//	2026/12/08 added
+{
+	return nil;
+}
+- (PGContainerAdapter *)sortedFirstDeferredArchive	//	2026/12/08 added
+{
+	return nil;
+}
++ (void)performOnMainQueueWhenNotLoading:(void (^)(void))block	//	2026/12/08 added
+{
+	dispatch_async(dispatch_get_main_queue(), ^{
+		if([PGDocumentController sharedDocumentController].showsLoadingProgress)
+			dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+				[self performOnMainQueueWhenNotLoading:block];
+			});
+		else block();
+	});
+}
++ (dispatch_queue_t)backgroundLoadingQueue	//	2026/12/08 added
+{
+	static dispatch_queue_t queue;
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{ queue = dispatch_queue_create("PGResourceAdapter.backgroundLoading", DISPATCH_QUEUE_SERIAL); });
+	return queue;
 }
 
 - (PGNode *)sortedViewableNodeFirst:(BOOL)flag

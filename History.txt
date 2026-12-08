@@ -37,6 +37,9 @@
   were opened before the first image was shown; ZIP/CBZ archives open much
   faster on slow volumes; adding a document to Open Recent no longer looks
   up every recent item on disk (~30 s on slow volumes).
+- subfolders and archives are loaded in the background after the first image
+  is shown (subfolders first), so the page count grows to the total while
+  you read; the Open Recent menu no longer slows down every key press.
 - folders on network volumes open much faster (the type of a file is
   detected by its name instead of reading the start of every file).
 - Page Down and Page Up go to the next and previous folder or archive

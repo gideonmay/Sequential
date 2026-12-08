@@ -464,6 +464,28 @@ NSString *const PGMaxDepthKey = @"PGMaxDepth";
 	}
 	return [super nodeForIdentifier:ident];
 }
+- (BOOL)hasDeferredContainerOfIdentifier:(PGResourceIdentifier *)ident	//	2026/12/08 added
+{
+	if([self isDeferredContainerOfIdentifier:ident]) return YES;
+	for(PGNode *const child in _unsortedChildren) if([child.resourceAdapter hasDeferredContainerOfIdentifier:ident]) return YES;
+	return NO;
+}
+- (PGContainerAdapter *)sortedFirstDeferredFolder	//	2026/12/08 added
+{
+	for(PGNode *const child in self.sortedChildren) {
+		PGContainerAdapter *const folder = child.resourceAdapter.sortedFirstDeferredFolder;
+		if(folder) return folder;
+	}
+	return nil;
+}
+- (PGContainerAdapter *)sortedFirstDeferredArchive	//	2026/12/08 added
+{
+	for(PGNode *const child in self.sortedChildren) {
+		PGContainerAdapter *const archive = child.resourceAdapter.sortedFirstDeferredArchive;
+		if(archive) return archive;
+	}
+	return nil;
+}
 - (PGNode *)sortedViewableNodeNext:(BOOL)flag includeChildren:(BOOL)children
 {
 	PGNode *const node = children && flag ? [self sortedViewableNodeFirst:YES stopAtNode:nil includeSelf:NO] : nil;
