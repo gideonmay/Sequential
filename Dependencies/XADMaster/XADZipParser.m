@@ -286,6 +286,7 @@
 
 		NSAutoreleasePool *pool=[NSAutoreleasePool new];
 
+		off_t cdrstart=[fh offsetInFile]; // 2026/12/08 Sequential: added
         XADZipParserCentralDirectoryRecord cdr = [self readCentralDirectoryRecord];
 
         // Parse comment data
@@ -301,6 +302,41 @@
 		if(i==numentries-1 && zip64offs<0)
 		{
 			if(centraloffset+centralsize-next>65536*46) numentries+=65536;
+		}
+
+		// 2026/12/08 Sequential: the entry is made from its central directory
+		// record alone; its local header (which gives where its data starts) is
+		// read when the entry is extracted (-rawHandleForEntryWithDictionary:).
+		// Reading every local header while parsing seeks across the whole file,
+		// two uncached reads per entry, which took 15-20 s per archive on a slow
+		// network volume. Encrypted entries still read it here (the local date
+		// is the password check byte for some of them)
+		if(!(cdr.flags&0x01))
+		{
+			[fh seekToFileOffset:cdrstart+46]; // the name follows the fixed fields
+			NSData *namedata=nil;
+			if(cdr.namelength) namedata=[fh readDataOfLength:cdr.namelength];
+
+			NSDictionary *extradict=nil;
+			@try {
+				// no size pointers: the Zip64 sizes were read by -readCentralDirectoryRecord
+				if(cdr.extralength) extradict=[self parseZipExtraWithLength:cdr.extralength nameData:namedata
+				uncompressedSizePointer:NULL compressedSizePointer:NULL];
+			} @catch(id e) {
+				[self setObject:[NSNumber numberWithBool:YES] forPropertyKey:XADIsCorruptedKey];
+				NSLog(@"Error parsing Zip extra fields: %@",e);
+			}
+
+			off_t locheader=[self offsetForVolume:cdr.startdisk offset:cdr.locheaderoffset];
+			[self addZipEntryWithSystem:cdr.system extractVersion:cdr.extractversion flags:cdr.flags
+			compressionMethod:cdr.compressionmethod date:cdr.date crc:cdr.crc localDate:cdr.date
+			compressedSize:cdr.compsize uncompressedSize:cdr.uncompsize extendedFileAttributes:cdr.extfileattrib
+			extraDictionary:extradict dataOffset:-1-locheader nameData:namedata commentData:commentdata
+			isLastEntry:i==numentries-1];
+
+			[fh seekToFileOffset:next];
+			[pool release];
+			continue;
 		}
 
 		// Read local header
@@ -871,6 +907,13 @@ isLastEntry:(BOOL)islastentry
 		[NSNumber numberWithLongLong:dataoffset],XADDataOffsetKey,
 		[NSNumber numberWithUnsignedLongLong:compsize],XADDataLengthKey,
 	nil];
+	// 2026/12/08 Sequential: a negative data offset is -1 - the offset of the
+	// local header, which is read when the entry is extracted
+	if(dataoffset<0)
+	{
+		[dict removeObjectForKey:XADDataOffsetKey];
+		[dict setObject:[NSNumber numberWithLongLong:-1-dataoffset] forKey:@"ZipLocalHeaderOffset"];
+	}
 	if(flags&0x01) [dict setObject:[NSNumber numberWithBool:YES] forKey:XADIsEncryptedKey];
 
 	if(system!=-1) [dict setObject:[NSNumber numberWithInt:system] forKey:@"ZipOS"];
@@ -1072,6 +1115,23 @@ isLastEntry:(BOOL)islastentry
 
 -(CSHandle *)rawHandleForEntryWithDictionary:(NSDictionary *)dict wantChecksum:(BOOL)checksum
 {
+	// 2026/12/08 Sequential: finds where the data starts from the local header
+	// (see -parseWithCentralDirectoryAtOffset:zip64Offset:)
+	NSNumber *locheader=[dict objectForKey:@"ZipLocalHeaderOffset"];
+	if(locheader&&![dict objectForKey:XADDataOffsetKey])
+	{
+		CSHandle *lh=[self handle];
+		[lh seekToFileOffset:[locheader longLongValue]];
+		uint32_t localid=[lh readID];
+		if(localid!=0x504b0304&&localid!=0x504b0506) [XADException raiseIllegalDataException];
+		[lh skipBytes:22]; // version, flags, method, date, CRC and sizes
+		int localnamelength=[lh readUInt16LE];
+		int localextralength=[lh readUInt16LE];
+		NSMutableDictionary *located=[NSMutableDictionary dictionaryWithDictionary:dict];
+		[located setObject:[NSNumber numberWithLongLong:[lh offsetInFile]+localnamelength+localextralength] forKey:XADDataOffsetKey];
+		dict=located;
+	}
+
 	CSHandle *fh=[self handleAtDataOffsetForDictionary:dict];
 
 	int compressionmethod=[[dict objectForKey:@"ZipCompressionMethod"] intValue];
