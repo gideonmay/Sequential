@@ -198,6 +198,10 @@ NSString *const PGDisplayableIdentifierDisplayNameDidChangeNotification = @"PGDi
 {
 	return nil;
 }
+- (NSString *)storedPath	//	2026/12/08 added
+{
+	return nil;
+}
 - (BOOL)getRef:(out FSRef *)outRef byFollowingAliases:(BOOL)flag
 {
 	return NO;
@@ -526,6 +530,10 @@ NSString *const PGDisplayableIdentifierDisplayNameDidChangeNotification = @"PGDi
 {
 	return [_identifier URLByFollowingAliases:flag];
 }
+- (NSString *)storedPath	//	2026/12/08 added
+{
+	return _identifier.storedPath;
+}
 /* - (BOOL)getRef:(out FSRef *)outRef byFollowingAliases:(BOOL)flag
 {
 	return [_identifier getRef:outRef byFollowingAliases:flag];
@@ -676,6 +684,13 @@ NSString *const PGDisplayableIdentifierDisplayNameDidChangeNotification = @"PGDi
 
 //	MARK: - PGResourceIdentifier
 
+- (NSString *)storedPath	//	2026/12/08 added
+{
+	//	the path in the bookmark data is read without resolving it, which
+	//	accesses the disk (several slow requests on a network volume)
+	if(_cachedURL) return _cachedURL.path;
+	return _bookmark ? [NSURL resourceValuesForKeys:@[NSURLPathKey] fromBookmarkData:_bookmark][NSURLPathKey] : nil;
+}
 - (BOOL)hasTarget
 {
 //	return [self getRef:NULL byFollowingAliases:NO validate:YES];

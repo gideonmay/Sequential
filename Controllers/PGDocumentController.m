@@ -1141,7 +1141,13 @@ HandlePostEnterFullScreen(PGFloatingPanelController *panel, BeforeState state) {
 - (void)_setRecentDocumentIdentifiers:(NSArray<PGDisplayableIdentifier*> *)anArray {
 //NSLog(@"-[PGDocumentController _setRecentDocumentIdentifiers:] self = %p", self);
 	NSParameterAssert(anArray);
-	if(PGEqualObjects(anArray, _recentDocumentIdentifiers)) return;
+	//	2026/12/08 compares the identifiers themselves: -isEqual: resolves their
+	//	bookmarks, which took ~2 s per item on a slow network volume
+	if(anArray.count == _recentDocumentIdentifiers.count) {
+		NSUInteger i = 0;
+		while(i < anArray.count && anArray[i] == _recentDocumentIdentifiers[i]) i++;
+		if(i == anArray.count) return;
+	}
 	[_recentDocumentIdentifiers PG_removeObjectObserver:self name:PGDisplayableIdentifierIconDidChangeNotification];
 	[_recentDocumentIdentifiers PG_removeObjectObserver:self name:PGDisplayableIdentifierDisplayNameDidChangeNotification];
 #if !__has_feature(objc_arc)
@@ -1166,7 +1172,16 @@ HandlePostEnterFullScreen(PGFloatingPanelController *panel, BeforeState state) {
 #else
 	NSMutableArray<PGDisplayableIdentifier*> *const identifiers = [[recentDocumentIdentifiers mutableCopy] autorelease];
 #endif
-	[identifiers removeObject:identifier];
+	//	2026/12/08 the items for the same file are found by the path in their
+	//	bookmark: -removeObject: resolved every item's bookmark (-isEqual:),
+	//	which took ~30 s when the volumes' metadata wasn't cached
+	NSString *const path = identifier.storedPath;
+	[identifiers removeObjectsAtIndexes:[identifiers indexesOfObjectsPassingTest:^BOOL(PGDisplayableIdentifier *item, NSUInteger i, BOOL *stop) {
+		if(item == identifier) return YES;
+		NSString *const itemPath = item.storedPath;
+		if(path || itemPath) return [path isEqualToString:itemPath];
+		return PGEqualObjects(item, identifier);	//	eg, web pages
+	}]];
 	if(prepend)
 		[identifiers insertObject:identifier atIndex:0];
 	self.recentDocumentIdentifiers = identifiers;

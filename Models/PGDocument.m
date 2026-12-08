@@ -255,7 +255,22 @@ NSString *const PGDocumentUpdateRecursivelyKey = @"PGDocumentUpdateRecursively";
 	[self.displayController showWindow:self];
 	if(new && !_openedBookmark) {
 		PGBookmark *const bookmark = [[PGBookmarkController sharedBookmarkController] bookmarkForIdentifier:self.rootIdentifier];
-		if(bookmark && [self.node.resourceAdapter nodeForIdentifier:bookmark.fileIdentifier]) [self.displayController offerToOpenBookmark:bookmark];
+		//	2026/12/08 the bookmark is offered when its page, or the archive it's
+		//	in, is in the document; the archive is loaded when it's opened.
+		//	Loading it here delayed the window (eg, ~15 s for an uncached RAR
+		//	archive on a slow network volume)
+		__block BOOL inDocument = NO;
+		if(bookmark) [PGResourceAdapter performWithoutLoadingDeferredContainers:^{
+			PGResourceAdapter *const root = self.node.resourceAdapter;
+			inDocument = !![root nodeForIdentifier:bookmark.fileIdentifier];
+			//	the archive it's in counts only while that isn't loaded (once it
+			//	is, the page itself would have been found)
+			for(PGResourceIdentifier *ident = bookmark.fileIdentifier.superidentifier; ident && !inDocument; ident = ident.superidentifier) {
+				PGResourceAdapter *const adapter = [root nodeForIdentifier:ident].resourceAdapter;
+				inDocument = adapter.isContainer && !((PGContainerAdapter *)adapter).unsortedChildren;
+			}
+		}];
+		if(inDocument) [self.displayController offerToOpenBookmark:bookmark];
 	}
 }
 - (void)close

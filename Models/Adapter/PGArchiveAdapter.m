@@ -200,7 +200,15 @@ PGThumbnailOfFirstImageInArchive(NSString *path, CGFloat maxPixelSize)
 	_deferred = NO;
 	PGDocumentController *const dc = [PGDocumentController sharedDocumentController];
 	[dc beginLoadingProgressWithName:self.node.identifier.displayName];
-	[PGResourceAdapter reloadNodeIgnoringMaxDepth:self.node];	//	replaces this adapter
+	//	2026/12/08 bugfix: loading posts notifications whose observers look for
+	//	pages (eg, the window's first page while it has none); this archive has
+	//	no children yet, so they went on to load the next deferred archive, and
+	//	so on: opening a folder of archives loaded all of them (~9 s each on
+	//	the iSCSI volume) before showing the first image
+	PGNode *const node = self.node;
+	[PGResourceAdapter performWithoutLoadingDeferredContainers:^{
+		[PGResourceAdapter reloadNodeIgnoringMaxDepth:node];	//	replaces this adapter
+	}];
 	[dc endLoadingProgress];
 }
 - (BOOL)loadDeferredChildrenIfAllowed
@@ -212,7 +220,8 @@ PGThumbnailOfFirstImageInArchive(NSString *path, CGFloat maxPixelSize)
 - (PGNode *)nodeForIdentifier:(PGResourceIdentifier *)ident
 {
 	//	eg, a bookmark of a page in the archive
-	if(_deferred) for(PGResourceIdentifier *superident = ident.superidentifier; superident; superident = superident.superidentifier) {
+	if(_deferred && !PGResourceAdapter.loadingDeferredContainersIsSuspended)	//	2026/12/08 added the suspension
+		for(PGResourceIdentifier *superident = ident.superidentifier; superident; superident = superident.superidentifier) {
 		if(![self.node.identifier isEqual:superident]) continue;
 		PGNode *const node = self.node;
 		[self _loadDeferredArchive];

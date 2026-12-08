@@ -179,13 +179,25 @@ static BOOL (^PGDeferredContainerTest)(PGNode *) = nil;	//	2026/11/02 added
 	PGLoadingDeferredContainers--;
 	PGDeferredContainerTest = previousTest;
 }
+static NSUInteger PGSuspendedLoadingDeferredContainers = 0;	//	2026/12/08 added
++ (void)performWithoutLoadingDeferredContainers:(void (^)(void))block	//	2026/12/08 added
+{
+	NSAssert(NSThread.isMainThread, @"");
+	PGSuspendedLoadingDeferredContainers++;
+	block();
+	PGSuspendedLoadingDeferredContainers--;
+}
++ (BOOL)loadingDeferredContainersIsSuspended	//	2026/12/08 added
+{
+	return PGSuspendedLoadingDeferredContainers > 0;
+}
 + (BOOL)loadsDeferredContainers	//	2026/10/28 added
 {
-	return PGLoadingDeferredContainers > 0;
+	return PGLoadingDeferredContainers > 0 && !PGSuspendedLoadingDeferredContainers;	//	2026/12/08 added the suspension
 }
 + (BOOL)loadsDeferredContainerOfNode:(PGNode *)node	//	2026/11/02 added
 {
-	return PGLoadingDeferredContainers > 0 && (!PGDeferredContainerTest || PGDeferredContainerTest(node));
+	return self.loadsDeferredContainers && (!PGDeferredContainerTest || PGDeferredContainerTest(node));
 }
 - (BOOL)shouldRecursivelyCreateChildren
 {

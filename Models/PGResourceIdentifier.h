@@ -51,6 +51,7 @@ extern NSString *const PGDisplayableIdentifierDisplayNameDidChangeNotification;
 
 - (NSURL *)superURLByFollowingAliases:(BOOL)flag; // Our URL, or our superidentifier's otherwise.
 - (NSURL *)URLByFollowingAliases:(BOOL)flag;
+- (NSString *)storedPath;	//	2026/12/08 added: the file's path without resolving it (no disk access), nil if it isn't a file
 
 - (PGSubscription *)subscriptionWithDescendents:(BOOL)flag;
 

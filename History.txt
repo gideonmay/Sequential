@@ -33,6 +33,10 @@
   waits until a video has ended; M plays or pauses.
 - archives in a folder are only opened when they're needed (eg, when the
   next page is in one), so folders of many archives open much faster.
+- folders of archives show their first image much sooner: all the archives
+  were opened before the first image was shown; ZIP/CBZ archives open much
+  faster on slow volumes; adding a document to Open Recent no longer looks
+  up every recent item on disk (~30 s on slow volumes).
 - folders on network volumes open much faster (the type of a file is
   detected by its name instead of reading the start of every file).
 - Page Down and Page Up go to the next and previous folder or archive

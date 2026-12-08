@@ -194,6 +194,7 @@ SetControlAttributedStringValue(NSControl *c, NSAttributedString *anObject) {
 @property (nonatomic, strong) NSView *pageTransitionView;	//	2026/10/28 added
 @property (nonatomic, strong) NSTimer *pageTransitionTimer;	//	2026/10/28 added: renders Core Image transitions
 @property (nonatomic, assign) BOOL pageTransitionPending;	//	2026/10/28 added
+@property (nonatomic, assign) BOOL gettingInitialNode;	//	2026/12/08 added
 @property (nonatomic, assign) BOOL pageTransitionForward;	//	2026/10/28 added
 @property (nonatomic, strong) NSView *kenBurnsView;	//	2026/10/28 added
 @property (nonatomic, strong) AVPlayerView *videoView;	//	2026/10/28 added: plays a video page over its first frame
@@ -1328,7 +1329,12 @@ PGFinderTagImage(NSColor *color)
 		PGImageView *view;
 		NSSize offset;
 		NSString *query;
+		//	2026/12/08 finding the first page can load an archive, which posts
+		//	notifications whose handlers would show a page while there's none
+		//	yet (eg, an image after the archives), slowing down the first page
+		_gettingInitialNode = YES;
 		[_activeDocument getStoredNode:&node imageView:&view offset:&offset query:&query];
+		_gettingInitialNode = NO;
 		[self _setImageView:view];
 		if(view.rep) {
 			[self _setActiveNode:node];
@@ -1832,8 +1838,9 @@ PGFinderTagImage(NSColor *color)
 {
 	[self documentShowsInfoDidChange:nil];
 	[self documentShowsThumbnailsDidChange:nil];
-	if(!self.activeNode) [self setActiveNode:[self.activeDocument.node.resourceAdapter sortedViewableNodeFirst:YES] forward:YES];
-	else [self _updateNodeIndex];
+	if(!self.activeNode) {
+		if(!_gettingInitialNode) [self setActiveNode:[self.activeDocument.node.resourceAdapter sortedViewableNodeFirst:YES] forward:YES];	//	2026/12/08 added the test
+	} else [self _updateNodeIndex];
 }
 - (void)documentNodeDisplayNameDidChange:(NSNotification *)aNotif
 {
@@ -1845,7 +1852,7 @@ PGFinderTagImage(NSColor *color)
 {
 	PGNode *const node = aNotif ? aNotif.userInfo[PGDocumentNodeKey] : self.activeNode;
 	if(!self.activeNode) {
-		if(node.isViewable) [self setActiveNode:node forward:YES];
+		if(node.isViewable && !_gettingInitialNode) [self setActiveNode:node forward:YES];	//	2026/12/08 added the test
 	} else if(self.activeNode == node) {
 		if(!node.isViewable && ![self tryToGoForward:YES allowAlerts:NO] && ![self tryToGoForward:NO allowAlerts:NO]) [self setActiveNode:[self.activeDocument.node.resourceAdapter sortedViewableNodeFirst:YES] forward:YES];
 	}

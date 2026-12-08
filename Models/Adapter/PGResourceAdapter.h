@@ -71,6 +71,10 @@ typedef NS_ENUM(NSInteger, PGRecursionPolicy) {
 + (void)performLoadingDeferredContainers:(void (^)(void))block passingTest:(BOOL (^)(PGNode *node))test;
 + (BOOL)loadsDeferredContainers;
 + (BOOL)loadsDeferredContainerOfNode:(PGNode *)node;	//	2026/11/02 added
+//	2026/12/08 added: runs block without loading deferred containers (eg, while
+//	one is loading); also stops -nodeForIdentifier: from loading them
++ (void)performWithoutLoadingDeferredContainers:(void (^)(void))block;
++ (BOOL)loadingDeferredContainersIsSuspended;
 
 - (instancetype)initWithNode:(PGNode *)node dataProvider:(PGDataProvider *)dataProvider NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
