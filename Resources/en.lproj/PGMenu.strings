@@ -38,6 +38,7 @@
 "Automatic Fit" = "Automatic Fit";
 "Actual Size" = "Actual Size";
 "Open URL…" = "Open URL…";
+"Open Tagged…" = "Open Tagged…";	/* 2026/12/09 added */
 "Move to Trash" = "Move to Trash";
 "Zoom In" = "Zoom In";
 "Zoom Out" = "Zoom Out";

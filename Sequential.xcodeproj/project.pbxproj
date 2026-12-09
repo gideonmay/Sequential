@@ -85,6 +85,7 @@
 		0E88D5A50E30C2E900871528 /* Corner-Top-Left.png in Resources */ = {isa = PBXBuildFile; fileRef = 0E88D5A00E30C2E900871528 /* Corner-Top-Left.png */; };
 		0E88D5A60E30C2E900871528 /* Corner-Top-Right.png in Resources */ = {isa = PBXBuildFile; fileRef = 0E88D5A10E30C2E900871528 /* Corner-Top-Right.png */; };
 		0E8A1B8610155DDE00C23B34 /* Credits.rtf in Resources */ = {isa = PBXBuildFile; fileRef = 0E8A1B8510155DDE00C23B34 /* Credits.rtf */; };
+		5E9A7C1E2F0B4A6100C0FFEE /* sequential-tag in Resources */ = {isa = PBXBuildFile; fileRef = 5E9A7C1D2F0B4A6100C0FFEE /* sequential-tag */; };
 		0E8A1C0610157A5200C23B34 /* PGAboutBoxController.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E8A1C0510157A5200C23B34 /* PGAboutBoxController.m */; };
 		0E9012A50DF22636004B6F69 /* Mirror-Black.png in Resources */ = {isa = PBXBuildFile; fileRef = 0E9012A30DF22636004B6F69 /* Mirror-Black.png */; };
 		0E9012A60DF22636004B6F69 /* Mirror-White.png in Resources */ = {isa = PBXBuildFile; fileRef = 0E9012A40DF22636004B6F69 /* Mirror-White.png */; };
@@ -482,6 +483,7 @@
 		0E88D5A00E30C2E900871528 /* Corner-Top-Left.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Corner-Top-Left.png"; sourceTree = "<group>"; };
 		0E88D5A10E30C2E900871528 /* Corner-Top-Right.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Corner-Top-Right.png"; sourceTree = "<group>"; };
 		0E8A1B8510155DDE00C23B34 /* Credits.rtf */ = {isa = PBXFileReference; lastKnownFileType = text.rtf; path = Credits.rtf; sourceTree = "<group>"; };
+		5E9A7C1D2F0B4A6100C0FFEE /* sequential-tag */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; name = "sequential-tag"; path = "Scripts/sequential-tag"; sourceTree = "<group>"; };
 		0E8A1C0410157A5200C23B34 /* PGAboutBoxController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = PGAboutBoxController.h; sourceTree = "<group>"; };
 		0E8A1C0510157A5200C23B34 /* PGAboutBoxController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = PGAboutBoxController.m; sourceTree = "<group>"; };
 		0E9012A30DF22636004B6F69 /* Mirror-Black.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Mirror-Black.png"; sourceTree = "<group>"; };
@@ -759,6 +761,7 @@
 				8D15AC360486D014006FF6A4 /* Info.plist */,
 				0E3378E8100C82B700373E83 /* History.txt */,
 				0E8A1B8510155DDE00C23B34 /* Credits.rtf */,
+				5E9A7C1D2F0B4A6100C0FFEE /* sequential-tag */,
 				0E3378F9100C83C400373E83 /* License.txt */,
 				0E04EF990F558FE7002FD4F2 /* dsa_pub.pem */,
 				4B88FD0C2ADCC5610052CE66 /* Sequential_Prefix.pch */,
@@ -1276,6 +1279,7 @@
 				0E04EF9A0F558FE7002FD4F2 /* dsa_pub.pem in Resources */,
 				0E3378FA100C83C400373E83 /* License.txt in Resources */,
 				0E8A1B8610155DDE00C23B34 /* Credits.rtf in Resources */,
+				5E9A7C1E2F0B4A6100C0FFEE /* sequential-tag in Resources */,
 				0EBED53B102FE2070013748A /* Checkerboard.png in Resources */,
 				0E08C4FA10562152002E96E6 /* Scale-Big.png in Resources */,
 				0E08C4FB10562152002E96E6 /* Scale-Small.png in Resources */,

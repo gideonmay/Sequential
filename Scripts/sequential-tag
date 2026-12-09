@@ -22,20 +22,23 @@ emulate -L zsh
 setopt err_exit no_unset pipe_fail
 
 usage() {
-	print -u2 "usage: ${0:t} [-a] [-s] [-n] tag [folder ...]"
+	print -u2 "usage: ${0:t} [-a] [-s] [-n | -p] [--] tag [folder ...]"
 	print -u2 "  -a  every tagged item, also folders that contain tagged items"
 	print -u2 "  -s  read the tags of the files instead of asking Spotlight"
 	print -u2 "  -n  don't open Sequential; print the folder of links"
+	print -u2 "  -p  for Sequential (File > Open Tagged): don't open it; print"
+	print -u2 "      \"item:<path>\" for each item and \"folder:<path>\", each ended by a NUL"
 	print -u2 "  The folder is the current folder when none is given."
 	exit 2
 }
 
-all=0 scan=0 open_it=1
-while getopts asnh opt; do
+all=0 scan=0 open_it=1 progress=0
+while getopts asnph opt; do
 	case $opt in
 		a) all=1 ;;
 		s) scan=1 ;;
 		n) open_it=0 ;;
+		p) open_it=0 progress=1 ;;
 		*) usage ;;
 	esac
 done
@@ -54,8 +57,10 @@ done
 #	the items that have the tag, each path ended by a NUL (a name can contain a
 #	newline)
 find_tagged() {
-	local folder=$1
-	if (( ! scan )) && mdutil -s "$folder" 2>/dev/null | grep -q "Indexing enabled"; then
+	local folder=$1 volume
+	#	mdutil -s only knows the state of a volume (its mount point)
+	volume=$(df -P "$folder" 2>/dev/null | awk 'NR == 2 { sub(/^([^ ]+ +){5}/, ""); print }') || volume=
+	if (( ! scan )) && [[ -n $volume ]] && mdutil -s "$volume" 2>/dev/null | grep -q "Indexing enabled"; then
 		#	== is a wildcard match in Spotlight queries: escape \ " and *;
 		#	c: Finder tags don't depend on case
 		local q=${tag//\\/\\\\}
@@ -130,10 +135,13 @@ for item in "${items[@]}"; do
 	fi
 	used[$link]=1
 	ln -s "$item" "$links/$link"
+	(( progress )) && print -rn -- "item:$item"$'\0'
 done
 
 print -u2 "${0:t}: ${#used} items tagged \"$tag\""
-if (( open_it )); then
+if (( progress )); then
+	print -rn -- "folder:$links"$'\0'
+elif (( open_it )); then
 	(( ${#used} )) || exit 1
 	open -b com.SequentialX.Sequential "$links"
 else

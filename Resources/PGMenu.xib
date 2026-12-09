@@ -89,6 +89,12 @@
                                     <action selector="openURL:" target="277" id="1173"/>
                                 </connections>
                             </menuItem>
+                            <menuItem title="Open Tagged…" keyEquivalent="o" id="OTg-mn-itm">
+                                <modifierMask key="keyEquivalentModifierMask" option="YES" command="YES"/>
+                                <connections>
+                                    <action selector="openTagged:" target="277" id="OTg-ac-con"/>
+                                </connections>
+                            </menuItem>
                             <menuItem title="Open Recent" id="349">
                                 <menu key="submenu" title="Open Recent" id="350">
                                     <connections>

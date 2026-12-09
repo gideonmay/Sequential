@@ -68,7 +68,9 @@ macOS 27 or later. Changes compared to chuchusoft's 2.6.0:
   subfolders and archives are loaded in the background, so the page count
   grows to the total
 - Page Down and Page Up go to the next and previous folder or archive
-- `Scripts/sequential-tag "Set of the Day" /Volumes/Comics` shows every
+- File > Open Tagged (Command-Option-O) shows the files, folders and
+  archives in a folder that have a Finder tag (eg, "Set of the Day"); from
+  the command line: `Scripts/sequential-tag "Set of the Day" /Volumes/Comics` shows every
   file, folder and archive in a folder that has a Finder tag (found with
   Spotlight, or by reading the tags when the volume isn't indexed): it makes a
   folder of symbolic links, named "<folder> - <name>", and opens it; a tagged

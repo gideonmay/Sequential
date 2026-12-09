@@ -55,6 +55,7 @@ extern NSString *const PGPageTransitionDurationKey;	//	2026/10/28 added (millise
 extern NSString *const PGBackgroundStyleKey;	//	2026/10/28 added (PGBackgroundStyle)
 extern NSString *const PGKenBurnsKey;	//	2026/10/28 added (BOOL)
 extern NSString *const PGTwoPageSpreadKey;	//	2026/10/28 added (BOOL)
+extern NSString *const PGRecentTagsKey;	//	2026/12/09 added (array of strings, for File > Open Tagged)
 
 //	thumbnail prefs pane
 extern NSString *const PGShowThumbnailImageNameKey;	//	2023/10/01 added
@@ -179,6 +180,7 @@ typedef NS_ENUM(NSUInteger, PGImageScaleConstraint) {
 
 - (IBAction)open:(id)sender;
 - (IBAction)openURL:(id)sender;
+- (IBAction)openTagged:(id)sender;	//	2026/12/09 added: the items in a folder that have a Finder tag
 - (IBAction)openRecentDocument:(id)sender;
 - (IBAction)clearRecentDocuments:(id)sender;
 - (IBAction)closeAll:(id)sender;

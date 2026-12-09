@@ -74,6 +74,7 @@ NSString *const PGPageTransitionDurationKey = @"PGPageTransitionDuration";	//	20
 NSString *const PGBackgroundStyleKey = @"PGBackgroundStyle";	//	2026/10/28 added
 NSString *const PGKenBurnsKey = @"PGKenBurns";	//	2026/10/28 added
 NSString *const PGTwoPageSpreadKey = @"PGTwoPageSpread";	//	2026/10/28 added
+NSString *const PGRecentTagsKey = @"PGRecentTags";	//	2026/12/09 added
 
 //	thumbnail prefs pane
 NSString *const PGShowThumbnailImageNameKey = @"PGShowThumbnailImageName";	//	2023/10/01 added
@@ -168,6 +169,7 @@ static PGDocumentController *PGSharedDocumentController = nil;
 - (void)_pushLoadingThumbnail:(NSImage *)image;	//	2026/10/28 added
 - (void)_collectLoadingThumbnail;	//	2026/10/28 added
 - (void)_openIfNoDocuments;	//	2026/10/28 added
+- (void)_openTaggedItemsWithTag:(NSString *)tag inFolder:(NSURL *)folderURL all:(BOOL)all readingTags:(BOOL)readTags;	//	2026/12/09 added
 
 @end
 
@@ -184,6 +186,13 @@ static PGDocumentController *PGSharedDocumentController = nil;
 @end
 
 #endif
+
+//	2026/12/09 added: where Scripts/sequential-tag makes its folders of links
+static NSString *
+PGTaggedItemsFolder(void)
+{
+	return [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Caches/com.SequentialX.Sequential/Tags"];
+}
 
 //	MARK: -
 @implementation PGDocumentController
@@ -226,6 +235,7 @@ static PGDocumentController *PGSharedDocumentController = nil;
 		PGBackgroundStyleKey: @(PGAmbientBackground),
 		PGKenBurnsKey: @NO,
 		PGTwoPageSpreadKey: @NO,
+		PGRecentTagsKey: @[],	//	2026/12/09 added
 
 		PGShowThumbnailImageNameKey: @NO,
 		PGShowThumbnailImageSizeKey: @NO,
@@ -330,6 +340,155 @@ static PGDocumentController *PGSharedDocumentController = nil;
 	NSURL *const URL = [(PGURLAlert *)[[[PGURLAlert alloc] init] autorelease] runModal];
 #endif
 	if(URL) [self openDocumentWithContentsOfURL:URL display:YES];
+}
+- (IBAction)openTagged:(id)sender	//	2026/12/09 added
+{
+	[NSApp activateIgnoringOtherApps:YES];
+	NSUserDefaults *const d = [NSUserDefaults standardUserDefaults];
+	NSArray<NSString *> *const recentTags = [d stringArrayForKey:PGRecentTagsKey];
+	NSComboBox *const tagField = [NSComboBox new];
+	tagField.completes = YES;
+	tagField.usesDataSource = NO;
+	[tagField addItemsWithObjectValues:recentTags];
+	NSArray<NSString *> *const labels = NSWorkspace.sharedWorkspace.fileLabels;	//	the color tags, "None" first
+	for(NSUInteger i = 1; i < labels.count; i++) if(![recentTags containsObject:labels[i]]) [tagField addItemWithObjectValue:labels[i]];
+	tagField.stringValue = recentTags.firstObject ? recentTags.firstObject : @"";
+	[tagField.widthAnchor constraintEqualToConstant:220.0f].active = YES;
+	NSButton *const allButton = [NSButton checkboxWithTitle:NSLocalizedString(@"Also folders that contain tagged items", @"Open Tagged panel checkbox: show tagged folders even when items in them have the tag too.") target:nil action:NULL];
+	NSStackView *const tagRow = [NSStackView stackViewWithViews:@[[NSTextField labelWithString:NSLocalizedString(@"Tag:", @"Label for the tag field in the Open Tagged panel.")], tagField]];
+	tagRow.alignment = NSLayoutAttributeFirstBaseline;
+	NSStackView *const stack = [NSStackView stackViewWithViews:@[tagRow, allButton]];
+	stack.orientation = NSUserInterfaceLayoutOrientationVertical;
+	stack.alignment = NSLayoutAttributeLeading;
+	stack.edgeInsets = NSEdgeInsetsMake(8.0f, 20.0f, 8.0f, 20.0f);
+	[stack setFrameSize:stack.fittingSize];
+
+	NSOpenPanel *const openPanel = [NSOpenPanel openPanel];
+	openPanel.canChooseDirectories = YES;
+	openPanel.canChooseFiles = NO;
+	openPanel.allowsMultipleSelection = NO;
+	openPanel.message = NSLocalizedString(@"Choose a folder: its files, folders and archives that have the tag are shown.", @"Message of the Open Tagged panel.");
+	openPanel.prompt = NSLocalizedString(@"Open Tagged", @"Default button of the Open Tagged panel.");
+	openPanel.accessoryView = stack;
+	openPanel.accessoryViewDisclosed = YES;
+	NSURL *const currentURL = self.currentDocument.rootIdentifier.URL;
+	if(currentURL.isFileURL && ![currentURL.path hasPrefix:PGTaggedItemsFolder()]) openPanel.directoryURL = currentURL.URLByDeletingLastPathComponent;
+	if([openPanel runModal] != NSModalResponseOK || !openPanel.URL) return;
+	NSString *const tag = [tagField.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+	if(!tag.length) return NSBeep();
+	NSMutableArray<NSString *> *const tags = [recentTags mutableCopy];
+	[tags removeObject:tag];
+	[tags insertObject:tag atIndex:0];
+	[d setObject:[tags subarrayWithRange:NSMakeRange(0, MIN(tags.count, (NSUInteger)10))] forKey:PGRecentTagsKey];
+	[self _openTaggedItemsWithTag:tag inFolder:openPanel.URL all:allButton.state == NSControlStateValueOn readingTags:NO];
+}
+- (void)_openTaggedItemsWithTag:(NSString *)tag inFolder:(NSURL *)folderURL all:(BOOL)all readingTags:(BOOL)readTags	//	2026/12/09 added
+{
+	//	Scripts/sequential-tag finds the items (with Spotlight) and makes a folder
+	//	of symbolic links to them; its "-p" output is "item:<path>" for each
+	//	item and then "folder:<path>", each ended by a NUL
+	NSString *const scriptPath = [NSBundle.mainBundle pathForResource:@"sequential-tag" ofType:nil];
+	if(!scriptPath) return NSBeep();
+	NSTask *const task = [NSTask new];
+	task.executableURL = [NSURL fileURLWithPath:@"/bin/zsh"];
+	NSMutableArray<NSString *> *const arguments = [NSMutableArray arrayWithObjects:@"-f", scriptPath, @"-p", nil];
+	if(all) [arguments addObject:@"-a"];
+	if(readTags) [arguments addObject:@"-s"];	//	instead of asking Spotlight
+	[arguments addObjectsFromArray:@[@"--", tag, folderURL.path]];
+	task.arguments = arguments;
+	NSPipe *const output = [NSPipe pipe], *const errors = [NSPipe pipe];
+	task.standardOutput = output;
+	task.standardError = errors;
+	task.standardInput = [NSFileHandle fileHandleWithNullDevice];
+
+	//	the output is read on a background queue; the main thread shows the
+	//	Loading panel (Stop ends the script)
+	NSMutableArray<NSString *> *const records = [NSMutableArray array];
+	__block NSString *errorText = nil;
+	__block BOOL finished = NO;
+	NSError *error = nil;
+	if(![task launchAndReturnError:&error]) {
+		[[NSAlert alertWithError:error] runModal];
+		return;
+	}
+	dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+		NSMutableData *const pending = [NSMutableData data];
+		for(;;) {
+			NSData *const data = output.fileHandleForReading.availableData;
+			if(!data.length) break;
+			[pending appendData:data];
+			for(;;) {
+				NSRange const end = [pending rangeOfData:[NSData dataWithBytes:"" length:1] options:kNilOptions range:NSMakeRange(0, pending.length)];
+				if(end.location == NSNotFound) break;
+				NSString *const record = [[NSString alloc] initWithData:[pending subdataWithRange:NSMakeRange(0, end.location)] encoding:NSUTF8StringEncoding];
+				[pending replaceBytesInRange:NSMakeRange(0, NSMaxRange(end)) withBytes:NULL length:0];
+				if(record) @synchronized(records) { [records addObject:record]; }
+			}
+		}
+		NSData *const errorData = [errors.fileHandleForReading readDataToEndOfFile];
+		[task waitUntilExit];
+		@synchronized(records) {
+			errorText = [[NSString alloc] initWithData:errorData encoding:NSUTF8StringEncoding];
+			finished = YES;
+		}
+	});
+
+	[self beginLoadingProgressWithName:tag];
+	NSString *folderPath = nil;
+	NSUInteger itemCount = 0, handled = 0;
+	for(;;) {
+		BOOL done;
+		NSArray<NSString *> *newRecords;
+		@synchronized(records) {
+			done = finished;
+			newRecords = [records subarrayWithRange:NSMakeRange(handled, records.count - handled)];
+			handled = records.count;
+		}
+		NSString *lastItem = nil;
+		for(NSString *const record in newRecords) {
+			if([record hasPrefix:@"item:"]) {
+				itemCount++;
+				lastItem = [record substringFromIndex:5];
+			} else if([record hasPrefix:@"folder:"]) folderPath = [record substringFromIndex:7];
+		}
+		if(done) break;
+		if(_loadingProgressStopped && task.running) [task terminate];
+		//	the panel is shown after a moment (see -noteLoadingProgressForPath:)
+		if(!_loadingPanel && CFAbsoluteTimeGetCurrent() - _loadingStartTime >= 0.4) [self _showLoadingPanel];
+		if(_loadingPanel) {
+			_loadingItemCount = itemCount;
+			[self _updateLoadingPanelWithPath:lastItem ? lastItem : folderURL.path];
+			[NSApp runModalSession:_loadingSession];
+		}
+		[NSThread sleepForTimeInterval:0.05];
+	}
+	BOOL const stopped = _loadingProgressStopped;
+	[self endLoadingProgress];
+	if(stopped) return;
+	if(task.terminationStatus != 0 || !folderPath) {
+		NSAlert *const alert = [NSAlert new];
+		alert.messageText = NSLocalizedString(@"The tagged items couldn\u2019t be found.", @"Open Tagged error alert title.");
+		alert.informativeText = errorText.length ? errorText : @"";
+		[alert runModal];
+		return;
+	}
+	if(!itemCount) {
+		(void)rmdir(folderPath.fileSystemRepresentation);	//	the script made it (empty)
+		NSAlert *const alert = [NSAlert new];
+		alert.messageText = [NSString stringWithFormat:NSLocalizedString(@"Nothing in \u201C%@\u201D has the tag \u201C%@\u201D.", @"Open Tagged alert when nothing has the tag. The first %@ is replaced with the folder name, the second with the tag."), folderURL.lastPathComponent, tag];
+		if(!readTags) {
+			//	eg, folders that Spotlight doesn't index (Spotlight settings,
+			//	temporary folders) or a volume that is still being indexed
+			alert.informativeText = NSLocalizedString(@"Spotlight was asked; it may not index this folder. Reading the tags of the files themselves can take a long time on a large or slow volume.", @"Open Tagged alert explanation when Spotlight found nothing.");
+			[alert addButtonWithTitle:NSLocalizedString(@"OK", @"")];
+			[alert addButtonWithTitle:NSLocalizedString(@"Read the Tags of the Files", @"Open Tagged alert button: search again without Spotlight.")];
+			if([alert runModal] == NSAlertSecondButtonReturn) [self _openTaggedItemsWithTag:tag inFolder:folderURL all:all readingTags:YES];
+			return;
+		}
+		[alert runModal];
+		return;
+	}
+	[self openDocumentWithContentsOfURL:[NSURL fileURLWithPath:folderPath isDirectory:YES] display:YES];
 }
 - (IBAction)openRecentDocument:(id)sender
 {
