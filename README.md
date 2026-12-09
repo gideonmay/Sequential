@@ -78,8 +78,10 @@ macOS 27 or later. Changes compared to chuchusoft's 2.6.0:
   links in folders are followed: Move to Trash, tags and Show in Finder act on
   the file they point to
 - the Keyboard Shortcuts help page lists all shortcuts; Help > Sequential
-  Manual explains opening, loading, reading, slideshows, tags, Open Tagged
-  and managing files
+  Manual explains opening, loading, reading, slideshows, tags, Open Tagged,
+  managing files and the sequential-tag command line tool; the same manual,
+  with the keyboard shortcuts, is in [docs/Sequential Manual.pdf](docs/Sequential%20Manual.pdf)
+  to read offline (made with `swift Scripts/make-manual-pdf.swift`)
 - fixed a crash when pressing a key whose menu shortcut has no target
 
 

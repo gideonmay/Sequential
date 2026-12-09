@@ -11,8 +11,14 @@
 			h3 { margin-bottom: 0.3em; }
 			p, li { line-height: 1.4; }
 			.toc li { margin: 0.2em 0; }
+			pre { background: #f6f6f6; padding: 0.6em 0.8em; border-radius: 4px; font-family: Menlo, monospace; font-size: 0.9em; white-space: pre-wrap; }
+			code { font-family: Menlo, monospace; font-size: 0.9em; }
 			kbd { font-family: inherit; background: #f2f2f2; border: 1px solid #ccc; border-radius: 3px; padding: 0 0.3em; }
 			.note { background: #f6f6f6; border-left: 3px solid #79c; padding: 0.5em 0.8em; }
+			@media print {
+				.note, li { break-inside: avoid; page-break-inside: avoid; }
+				a { color: inherit; }
+			}
 		</style>
 	</head>
 	<body>
@@ -33,6 +39,7 @@
 			<li><a href="#files">Managing files</a></li>
 			<li><a href="#sessions">Bookmarks: pausing and resuming</a></li>
 			<li><a href="#settings">Settings</a></li>
+			<li><a href="#commandline">Command line: sequential-tag</a></li>
 			<li><a href="#tips">Tips</a></li>
 		</ul>
 
@@ -126,7 +133,7 @@
 		<p>When a tagged folder contains tagged items, only those items are shown, eg, the tagged comics in a tagged person's folder. Turn on <b>Also folders that contain tagged items</b> to show the folders as well.</p>
 		<p>The window is a folder of links in <code>~/Library/Caches/com.SequentialX.Sequential/Tags</code>, so it is also in Open Recent; choose Open Tagged… again to update it. Move to Trash, tags and Show in Finder act on the real files.</p>
 		<p class="note">If nothing is found, Spotlight may not index the folder (eg, a volume excluded in System Settings &gt; Spotlight). The alert then offers <b>Read the Tags of the Files</b>, which looks at every file and can take a long time on a large or slow volume (Stop ends it).</p>
-		<p>From Terminal, <code>Scripts/sequential-tag "Set of the Day" /Volumes/Comics</code> in Sequential's source folder does the same (<code>-a</code> shows folders that contain tagged items too, <code>-s</code> reads the tags without Spotlight).</p>
+		<p>The same can be done from Terminal; see <a href="#commandline">Command line: sequential-tag</a>.</p>
 
 		<a name="files"></a>
 		<h2>Managing files</h2>
@@ -143,6 +150,53 @@
 		<a name="settings"></a>
 		<h2>Settings</h2>
 		<p><b>Sequential &gt; Settings…</b> (<kbd>⌘,</kbd>) sets the background color, full screen behavior, what mouse clicks and the Esc key do, where pages start when going backward, the folder depth and the thumbnail labels. See <a href="preferences.html">Preferences</a>.</p>
+
+		<a name="commandline"></a>
+		<h2>Command line: sequential-tag</h2>
+		<p><code>sequential-tag</code> is the tool behind File &gt; Open Tagged. It finds the files, folders and archives in one or more folders that have a Finder tag, makes a folder of links to them and opens it in Sequential.</p>
+		<h3>Installing</h3>
+		<p>The tool is inside the app. To be able to type <code>sequential-tag</code> in Terminal, link it into a folder on your <code>PATH</code>, eg, <code>~/bin</code>:</p>
+		<pre>mkdir -p ~/bin
+cd ~/bin
+ln -s /Applications/Sequential.app/Contents/Resources/sequential-tag</pre>
+		<p>(It is also in Sequential's source code as <code>Scripts/sequential-tag</code>.) It needs nothing but macOS: it is a zsh script that uses <code>mdfind</code>, <code>find</code> and <code>/usr/bin/xattr</code>.</p>
+		<h3>Usage</h3>
+		<pre>sequential-tag [-a] [-s] [-n | -p] [--] <i>tag</i> [<i>folder</i> ...]</pre>
+		<p>The folder is the current folder when none is given. Put the tag in quotes when it has spaces. Case doesn't matter ("set of the day" finds "Set of the Day").</p>
+		<table cellspacing=0 width=100% class="options">
+			<tr class="header"><td>Option</td><td>Meaning</td></tr>
+			<tr><td><code>-a</code></td><td>Every tagged item, also folders that contain tagged items (by default only the innermost tagged items are shown).</td></tr>
+			<tr><td><code>-s</code></td><td>Read the tags of the files themselves instead of asking Spotlight: for folders that Spotlight doesn't index. Slow on large or network volumes.</td></tr>
+			<tr><td><code>-n</code></td><td>Don't open Sequential; print the path of the folder of links.</td></tr>
+			<tr><td><code>-p</code></td><td>Used by Sequential (File &gt; Open Tagged): prints <code>item:<i>path</i></code> for each item and then <code>folder:<i>path</i></code>, each ended by a NUL character, and doesn't open Sequential.</td></tr>
+			<tr><td><code>--</code></td><td>Ends the options, for a tag that starts with "-".</td></tr>
+		</table>
+		<h3>Examples</h3>
+		<pre># the sets tagged "Set of the Day" on a volume
+sequential-tag "Set of the Day" /Volumes/Comics
+
+# the same in two folders, without opening Sequential
+sequential-tag -n "Set of the Day" ~/Comics /Volumes/Comics
+
+# everything tagged Red in the current folder, also tagged folders
+sequential-tag -a Red
+
+# a folder that Spotlight doesn't index
+sequential-tag -s "To Read" /Volumes/Archive/Comics</pre>
+		<h3>What it does</h3>
+		<ol>
+			<li>It asks Spotlight (<code>mdfind</code>) for the items that have the tag, when the folder's volume is indexed; otherwise, or with <code>-s</code>, it reads the tags of every file and folder (the <code>com.apple.metadata:_kMDItemUserTags</code> attribute).</li>
+			<li>It keeps the innermost tagged items: a tagged folder that contains tagged items is left out (unless <code>-a</code>).</li>
+			<li>It makes a folder of symbolic links in <code>~/Library/Caches/com.SequentialX.Sequential/Tags/<i>tag</i> (<i>folder</i>)</code>, eg, <code>Set of the Day (Comics)</code>; with several folders, <code>(Comics +1)</code>. Running it again replaces the links. Each link is named "<i>folder it's in</i> - <i>name</i>" (items directly in the searched folder keep their name); when two names are the same, a number is added ("<i>name</i> 2.cbz").</li>
+			<li>It opens that folder in Sequential, which shows each link's file or folder under the link's name.</li>
+		</ol>
+		<p>It prints how many items it found (eg, <code>sequential-tag: 64 items tagged "Set of the Day"</code>) on the standard error. The exit status is 0 when it worked, 1 when a folder doesn't exist or nothing was found (without <code>-n</code>), and 2 for wrong options.</p>
+		<h3>Notes</h3>
+		<ul>
+			<li>Spotlight's results are as up to date as its index: a tag added a moment ago may not be found yet, and items that no longer exist are skipped.</li>
+			<li>The folders of links can be deleted at any time (in the Finder, <code>~/Library/Caches/com.SequentialX.Sequential/Tags</code>); this doesn't touch the tagged files.</li>
+			<li>In Sequential, Move to Trash and tags act on the real files, not on the links.</li>
+		</ul>
 
 		<a name="tips"></a>
 		<h2>Tips</h2>
