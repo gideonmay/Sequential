@@ -540,6 +540,10 @@ PGTaggedItemsFolder(void)
 {
 	[[NSHelpManager sharedHelpManager] openHelpAnchor:@"shortcuts" inBook:[[NSBundle mainBundle] objectForInfoDictionaryKey:PGCFBundleHelpBookNameKey]];
 }
+- (IBAction)showManual:(id)sender	//	2026/12/09 added
+{
+	[[NSHelpManager sharedHelpManager] openHelpAnchor:@"manual" inBook:[[NSBundle mainBundle] objectForInfoDictionaryKey:PGCFBundleHelpBookNameKey]];
+}
 
 //	MARK: -
 

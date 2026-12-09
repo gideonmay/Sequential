@@ -59,6 +59,7 @@
 "Skip Past Folder" = "Skip Past Folder";
 "Skip Before Folder" = "Skip Before Folder";
 "Keyboard Shortcuts" = "Keyboard Shortcuts";
+"Sequential Manual" = "Sequential Manual";	/* 2026/12/09 added */
 "First of Next Folder" = "First of Next Folder";
 "First of Previous Folder" = "First of Previous Folder";
 "Last of Folder" = "Last of Folder";

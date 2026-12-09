@@ -77,7 +77,9 @@ macOS 27 or later. Changes compared to chuchusoft's 2.6.0:
   folder with tagged items in it shows only those (`-a`: everything). Symbolic
   links in folders are followed: Move to Trash, tags and Show in Finder act on
   the file they point to
-- the Keyboard Shortcuts help page lists all shortcuts
+- the Keyboard Shortcuts help page lists all shortcuts; Help > Sequential
+  Manual explains opening, loading, reading, slideshows, tags, Open Tagged
+  and managing files
 - fixed a crash when pressing a key whose menu shortcut has no target
 
 

@@ -193,6 +193,7 @@ typedef NS_ENUM(NSUInteger, PGImageScaleConstraint) {
 - (IBAction)activateDocument:(id)sender;
 
 - (IBAction)showKeyboardShortcuts:(id)sender;
+- (IBAction)showManual:(id)sender;	//	2026/12/09 added
 
 - (BOOL)performEscapeKeyAction;
 - (BOOL)performZoomIn;

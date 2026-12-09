@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+	<head>
+		<meta http-equiv="content-type" content="text/html; charset=utf-8">
+		<title>Sequential Manual</title>
+		<meta name="description" content="How to open, read and manage images, comics, archives and PDFs with Sequential.">
+		<link rel="stylesheet" type="text/css" href="../main.css" media="all">
+		<style type="text/css">
+			h2 { margin-top: 1.6em; border-bottom: 1px solid #bbb; padding-bottom: 0.2em; }
+			h3 { margin-bottom: 0.3em; }
+			p, li { line-height: 1.4; }
+			.toc li { margin: 0.2em 0; }
+			kbd { font-family: inherit; background: #f2f2f2; border: 1px solid #ccc; border-radius: 3px; padding: 0 0.3em; }
+			.note { background: #f6f6f6; border-left: 3px solid #79c; padding: 0.5em 0.8em; }
+		</style>
+	</head>
+	<body>
+		<a name="manual"></a>
+		<h1><img src="../Sequential.png" class="icon"> Sequential Manual</h1>
+		<p>Sequential shows the images in folders, PDF files and archives (ZIP, CBZ, RAR, CBR, 7z) one page at a time, like a book or a comic. This manual explains how to open things, read them, run slideshows and manage the files. All shortcuts are listed in <a href="shortcuts.html">Keyboard Shortcuts</a>.</p>
+
+		<ul class="toc">
+			<li><a href="#opening">Opening folders, archives and files</a></li>
+			<li><a href="#loading">How folders and archives are loaded</a></li>
+			<li><a href="#reading">Reading</a></li>
+			<li><a href="#viewing">Scaling, rotation and appearance</a></li>
+			<li><a href="#thumbnails">Thumbnails, info and the Page menu</a></li>
+			<li><a href="#slideshow">Slideshows</a></li>
+			<li><a href="#sorting">Sorting</a></li>
+			<li><a href="#tags">Finder tags</a></li>
+			<li><a href="#tagged">Opening the items that have a tag</a></li>
+			<li><a href="#files">Managing files</a></li>
+			<li><a href="#sessions">Bookmarks: pausing and resuming</a></li>
+			<li><a href="#settings">Settings</a></li>
+			<li><a href="#tips">Tips</a></li>
+		</ul>
+
+		<a name="opening"></a>
+		<h2>Opening folders, archives and files</h2>
+		<ul>
+			<li><b>File &gt; Open…</b> (<kbd>⌘O</kbd>) opens a folder, an image, a PDF or an archive. The <b>Folder depth</b> pop-up in the panel chooses how many levels of subfolders are included (the same as View &gt; Folder Depth).</li>
+			<li>Drag a folder or file onto Sequential's Dock icon, or use <b>Open in Sequential</b> from the Finder's Quick Actions or Services menu.</li>
+			<li><b>File &gt; Open Recent</b> reopens a folder or file you viewed before.</li>
+			<li><b>File &gt; Open Tagged…</b> (<kbd>⌥⌘O</kbd>) shows everything in a folder that has a Finder tag; see <a href="#tagged">Opening the items that have a tag</a>.</li>
+			<li><b>File &gt; Open URL…</b> (<kbd>⇧⌘O</kbd>) opens an image or a web page from the internet; see <a href="online.html">Viewing images online</a>.</li>
+		</ul>
+		<p>Each folder or file opens in its own window. When Sequential is opened without anything to show, it shows the Open panel.</p>
+
+		<a name="loading"></a>
+		<h2>How folders and archives are loaded</h2>
+		<p>Sequential shows the first image as soon as possible, which matters for large folders and for network or external volumes:</p>
+		<ul>
+			<li>Only the folder you open is read before its window appears.</li>
+			<li>Its subfolders, and then its archives, are read one at a time in the background while you look at the first pages. The page count in the title bar (eg, <i>12/80</i>) grows until everything has been read. Reading pauses while a page is being loaded.</li>
+			<li>When you go to a page in a folder or archive that hasn't been read yet, it is read at once.</li>
+			<li>When something takes a while, the <b>Loading</b> panel shows how many items were found, the latest images and a <b>Stop</b> button. Stop shows what has been found so far.</li>
+		</ul>
+		<p>Archives inside an archive are read together with it. Symbolic links in a folder are followed: the file or folder they point to is shown under the link's name.</p>
+
+		<a name="reading"></a>
+		<h2>Reading</h2>
+		<h3>Turning pages</h3>
+		<ul>
+			<li>Next and previous page: <kbd>]</kbd> and <kbd>[</kbd>, or click the image (Settings &gt; Navigation chooses what a click does). <kbd>Space</kbd> and <kbd>B</kbd> scroll one screen at a time and continue to the next or previous page.</li>
+			<li>First and last page: <kbd>⌘]</kbd> and <kbd>⌘[</kbd>. <b>Page &gt; Go to Page…</b> (<kbd>⌥⌘G</kbd>) jumps to a page number.</li>
+			<li>Folders and archives: <kbd>Page Down</kbd> and <kbd>Page Up</kbd> go to the first page of the next or previous folder or archive; <kbd>K</kbd> skips past the current folder, <kbd>L</kbd> goes to its last page.</li>
+			<li><b>View &gt; Left to Right</b> (<kbd>⌘L</kbd>) and <b>Right to Left</b> (<kbd>⌘;</kbd>) set the reading direction, eg, for manga.</li>
+		</ul>
+		<h3>Two pages side by side</h3>
+		<p><b>View &gt; Two Pages Side by Side</b> (<kbd>P</kbd>) shows two portrait pages together, like an open comic. Wide images are shown alone. Page commands then move by two pages.</p>
+		<h3>Scrolling</h3>
+		<p>The arrow keys and the mouse wheel scroll a large image; the number pad keys scroll in their direction. <kbd>Home</kbd> and <kbd>End</kbd> go to the beginning and end of the image. Settings &gt; Navigation chooses where a page starts when you go backward.</p>
+		<h3>Finding a page</h3>
+		<p><b>Edit &gt; Find…</b> (<kbd>⇧⌘F</kbd>) finds a page by its name; <kbd>⌘G</kbd> and <kbd>⇧⌘G</kbd> find the next and previous match.</p>
+
+		<a name="viewing"></a>
+		<h2>Scaling, rotation and appearance</h2>
+		<ul>
+			<li><b>View &gt; Scale</b>: Actual Size (<kbd>A</kbd>), Automatic Fit (<kbd>F</kbd>, as large as possible with little scrolling), Fit to Window (<kbd>S</kbd>), Zoom In and Out (<kbd>+</kbd>, <kbd>-</kbd>, or <kbd>⌘</kbd> with the mouse wheel). See <a href="scaling.html">Scaling modes</a>.</li>
+			<li><b>View &gt; Reorient</b> rotates (<kbd>R</kbd>, <kbd>⇧R</kbd>) or mirrors the image; <kbd>O</kbd> returns to its own orientation.</li>
+			<li><b>View &gt; Invert Colors</b> (<kbd>⇧⌘I</kbd>) is useful for reading text PDFs in the dark.</li>
+			<li><b>View &gt; Background</b>: Ambient (a blurred copy of the image fills the space around it), Black, or the color from Settings.</li>
+			<li>Full screen: <kbd>⌘F</kbd> (classic, on this screen), <kbd>⌃⌘F</kbd> (macOS full screen in its own space), and <kbd>⌥F</kbd> to use the whole window without its title bar. <kbd>Esc</kbd> leaves full screen (Settings can change what Esc does).</li>
+		</ul>
+
+		<a name="thumbnails"></a>
+		<h2>Thumbnails, info and the Page menu</h2>
+		<ul>
+			<li><b>View &gt; Show Thumbnails</b> (<kbd>T</kbd>) shows a film strip of the pages, with a column for each folder or archive. Click a folder or archive to show its first image. Right-click a thumbnail for Show in Finder, Open with Default App, Copy, Copy Path, Save Images To…, Set as Desktop Picture and Move to Trash. Settings chooses their labels (name, size, image counts).</li>
+			<li><b>View &gt; Show Info</b> (<kbd>I</kbd>) shows a bubble with the page's name, its number and its Finder tags.</li>
+			<li>The <b>Page</b> menu lists every page, by folder and archive.</li>
+			<li><b>Window &gt; Inspector</b> (<kbd>⌘I</kbd>) shows the image's properties, such as its size and camera data, with a search field.</li>
+		</ul>
+
+		<a name="slideshow"></a>
+		<h2>Slideshows</h2>
+		<ul>
+			<li>Press <kbd>1</kbd> to <kbd>9</kbd> (not on the number pad) to show the next page every 1 to 9 seconds, <kbd>⌥1</kbd> to <kbd>⌥9</kbd> for 10 to 90 seconds; <kbd>0</kbd> stops. <b>Window &gt; Timer</b> (<kbd>⌘T</kbd>) shows the Timer panel.</li>
+			<li><b>View &gt; Transition</b> chooses one of 31 animated page transitions (eg, Fade, Push, Cube, Page Curl, Book, Door, Ripple) or Random, and its speed. It is used whenever the page changes.</li>
+			<li><b>Ken Burns Effect in Slideshows</b> (in View &gt; Transition) slowly zooms into each image while the Timer runs.</li>
+			<li>Videos (MP4, M4V, MOV, 3GP) in folders play when they're shown; the slideshow waits until a video has ended. <kbd>M</kbd> plays or pauses a video or an animated image.</li>
+			<li>View &gt; Sort &gt; Repeat All starts again at the first page after the last one.</li>
+		</ul>
+
+		<a name="sorting"></a>
+		<h2>Sorting</h2>
+		<p><b>View &gt; Sort</b> orders the pages by name (<kbd>⌘1</kbd>), date modified (<kbd>⌘2</kbd>), date created (<kbd>⌘3</kbd>), size (<kbd>⌘4</kbd>) or kind (<kbd>⌘5</kbd>), ascending or descending, or shuffles them (<kbd>⌘0</kbd>). Names are sorted the way the Finder sorts them (page 2 before page 10).</p>
+
+		<a name="tags"></a>
+		<h2>Finder tags</h2>
+		<ul>
+			<li><kbd>⌃1</kbd> to <kbd>⌃7</kbd> add or remove the Red, Orange, Yellow, Green, Blue, Purple or Gray tag of the image that's shown; <kbd>⌃0</kbd> removes all its tags. They are also in <b>File &gt; Tags</b>. For a page of an archive or PDF, the archive or PDF file is tagged.</li>
+			<li>The tags appear as colored dots in the info bubble, the thumbnails and the Page menu.</li>
+			<li><b>View &gt; Tag Filter</b> (<kbd>⌃⌥1</kbd> to <kbd>⌃⌥7</kbd>, <kbd>⌃⌥8</kbd> for any tag, <kbd>⌃⌥0</kbd> for all images) shows only the images that have a tag; page commands and the slideshow skip the others.</li>
+		</ul>
+		<p>More details are in <a href="shortcuts.html#tags">Keyboard Shortcuts</a>.</p>
+
+		<a name="tagged"></a>
+		<h2>Opening the items that have a tag</h2>
+		<p><b>File &gt; Open Tagged…</b> (<kbd>⌥⌘O</kbd>) shows all the files, folders and archives in a folder (and its subfolders) that have a Finder tag of any name, eg, "Set of the Day":</p>
+		<ol>
+			<li>Choose the folder to search, and type the tag in the <b>Tag</b> field (it lists your recent tags and the Finder colors; case doesn't matter).</li>
+			<li>Click <b>Open Tagged</b>. Spotlight finds the tagged items, and a window shows them all, sorted by the folder they're in (each is named "<i>folder</i> - <i>name</i>").</li>
+		</ol>
+		<p>When a tagged folder contains tagged items, only those items are shown, eg, the tagged comics in a tagged person's folder. Turn on <b>Also folders that contain tagged items</b> to show the folders as well.</p>
+		<p>The window is a folder of links in <code>~/Library/Caches/com.SequentialX.Sequential/Tags</code>, so it is also in Open Recent; choose Open Tagged… again to update it. Move to Trash, tags and Show in Finder act on the real files.</p>
+		<p class="note">If nothing is found, Spotlight may not index the folder (eg, a volume excluded in System Settings &gt; Spotlight). The alert then offers <b>Read the Tags of the Files</b>, which looks at every file and can take a long time on a large or slow volume (Stop ends it).</p>
+		<p>From Terminal, <code>Scripts/sequential-tag "Set of the Day" /Volumes/Comics</code> in Sequential's source folder does the same (<code>-a</code> shows folders that contain tagged items too, <code>-s</code> reads the tags without Spotlight).</p>
+
+		<a name="files"></a>
+		<h2>Managing files</h2>
+		<ul>
+			<li><b>Move to Trash</b> (<kbd>⌘⌫</kbd>) moves the current image to the Trash. The forward <kbd>Delete</kbd> key (<kbd>Fn-⌫</kbd> on laptops) does the same and shows the next image at once, also during a slideshow.</li>
+			<li><b>Edit &gt; Undo</b> (<kbd>⌘Z</kbd>) puts an image back from the Trash, or reverts a change of its tags.</li>
+			<li><b>File &gt; Reveal in Finder</b> (<kbd>⌘R</kbd>), <b>Save Images To…</b> (<kbd>⌘S</kbd>), <b>Edit &gt; Copy</b> (<kbd>⌘C</kbd>) and <b>Set as Desktop Picture</b> (<kbd>⇧⌘D</kbd>) work on the current image.</li>
+		</ul>
+
+		<a name="sessions"></a>
+		<h2>Bookmarks: pausing and resuming</h2>
+		<p><b>File &gt; Pause</b> (<kbd>.</kbd>) closes the window and remembers the page in <b>File &gt; Resume</b>; choose it there to continue reading. When you open a folder or archive that has a paused page, Sequential asks whether to resume from that page. See <a href="sessions.html">Sessions</a>.</p>
+
+		<a name="settings"></a>
+		<h2>Settings</h2>
+		<p><b>Sequential &gt; Settings…</b> (<kbd>⌘,</kbd>) sets the background color, full screen behavior, what mouse clicks and the Esc key do, where pages start when going backward, the folder depth and the thumbnail labels. See <a href="preferences.html">Preferences</a>.</p>
+
+		<a name="tips"></a>
+		<h2>Tips</h2>
+		<ul>
+			<li><b>Network and external volumes:</b> the first image appears after the opened folder has been read; the rest is read in the background. RAR/CBR archives are slower to open than ZIP/CBZ on slow volumes, because a RAR file has no table of contents.</li>
+			<li><b>Folder depth:</b> View &gt; Folder Depth chooses how many levels of subfolders are included; folders and archives below that depth aren't shown.</li>
+			<li><b>⌃1 to ⌃7 switch desktops instead of tagging?</b> Turn off Switch to Desktop in System Settings &gt; Keyboard &gt; Keyboard Shortcuts &gt; Mission Control.</li>
+			<li><b>Window &gt; Activity</b> (<kbd>⇧⌘A</kbd>) shows what Sequential is reading.</li>
+		</ul>
+	</body>
+</html>

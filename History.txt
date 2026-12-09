@@ -44,6 +44,7 @@
   files, folders and archives in a folder that have a Finder tag (eg,
   sequential-tag "Set of the Day" ~/Comics); symbolic links in folders are
   followed.
+- Help > Sequential Manual: a manual in the Help book (English).
 - folders on network volumes open much faster (the type of a file is
   detected by its name instead of reading the start of every file).
 - Page Down and Page Up go to the next and previous folder or archive
