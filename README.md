@@ -68,6 +68,13 @@ macOS 27 or later. Changes compared to chuchusoft's 2.6.0:
   subfolders and archives are loaded in the background, so the page count
   grows to the total
 - Page Down and Page Up go to the next and previous folder or archive
+- `Scripts/sequential-tag "Set of the Day" /Volumes/Comics` shows every
+  file, folder and archive in a folder that has a Finder tag (found with
+  Spotlight, or by reading the tags when the volume isn't indexed): it makes a
+  folder of symbolic links, named "<folder> - <name>", and opens it; a tagged
+  folder with tagged items in it shows only those (`-a`: everything). Symbolic
+  links in folders are followed: Move to Trash, tags and Show in Finder act on
+  the file they point to
 - the Keyboard Shortcuts help page lists all shortcuts
 - fixed a crash when pressing a key whose menu shortcut has no target
 

@@ -41,7 +41,7 @@ NSString *const PGDisplayableIdentifierDisplayNameDidChangeNotification = @"PGDi
 @interface PGDisplayableIdentifier ()
 
 @property (nonatomic, copy) NSArray<NSNumber *> *cachedTagLabels;	//	2026/10/28 added
-@property (nonatomic, copy) NSString *prefetchedNaturalDisplayName;	//	2026/12/08 added: from a folder scan, while the URL is prefetchedNameURL
+@property (nonatomic, copy) NSString *prefetchedNaturalDisplayName;	//	2026/12/08 added: from a folder scan, while the file has the name of prefetchedNameURL
 @property (nonatomic, strong) NSURL *prefetchedNameURL;	//	2026/12/08 added
 
 - (instancetype)initWithIdentifier:(PGResourceIdentifier *)ident NS_DESIGNATED_INITIALIZER;
@@ -366,7 +366,9 @@ NSString *const PGDisplayableIdentifierDisplayNameDidChangeNotification = @"PGDi
 #endif
 
 	NSURL *const URL = self.URL;
-	if(self.prefetchedNaturalDisplayName && [URL isEqual:self.prefetchedNameURL]) return self.prefetchedNaturalDisplayName;	//	2026/12/08 added
+	//	2026/12/08 added; 2026/12/09 while the file has the same name (its
+	//	resolved URL can differ, eg /private/tmp instead of /tmp)
+	if(self.prefetchedNaturalDisplayName && [URL.lastPathComponent isEqualToString:self.prefetchedNameURL.lastPathComponent]) return self.prefetchedNaturalDisplayName;
 #if 1
 	if(!URL)
 		return [NSString string];

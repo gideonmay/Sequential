@@ -1,0 +1,141 @@
+#!/bin/zsh
+#	sequential-tag: shows in Sequential the files, folders and archives in a
+#	folder that have a Finder tag, eg:
+#
+#		sequential-tag "Set of the Day" /Volumes/Comics
+#
+#	It finds them with Spotlight (mdfind), or by reading the tags of every file
+#	when the volume isn't indexed (or with -s), then makes a folder of symbolic
+#	links to them in ~/Library/Caches/com.SequentialX.Sequential/Tags and opens
+#	that in Sequential (which shows each link's target under the link's name;
+#	Move to Trash, tags and Show in Finder act on the target). Running it again
+#	updates the folder. Each link is named "<folder> - <name>" (the name of the
+#	folder it's in), so the items sort by folder.
+#
+#	A tagged folder that has tagged items in it isn't shown itself, only those
+#	items (eg, a person's folder and the sets in it are tagged: the sets are
+#	shown); use -a to show every tagged item.
+#
+#	2026/12/09 added
+
+emulate -L zsh
+setopt err_exit no_unset pipe_fail
+
+usage() {
+	print -u2 "usage: ${0:t} [-a] [-s] [-n] tag [folder ...]"
+	print -u2 "  -a  every tagged item, also folders that contain tagged items"
+	print -u2 "  -s  read the tags of the files instead of asking Spotlight"
+	print -u2 "  -n  don't open Sequential; print the folder of links"
+	print -u2 "  The folder is the current folder when none is given."
+	exit 2
+}
+
+all=0 scan=0 open_it=1
+while getopts asnh opt; do
+	case $opt in
+		a) all=1 ;;
+		s) scan=1 ;;
+		n) open_it=0 ;;
+		*) usage ;;
+	esac
+done
+shift $((OPTIND - 1))
+(( $# >= 1 )) || usage
+tag=$1; shift
+[[ -n $tag ]] || usage
+(( $# )) || set -- .
+
+folders=()
+for f in "$@"; do
+	[[ -d $f ]] || { print -u2 "${0:t}: not a folder: $f"; exit 1 }
+	folders+=("${f:A}")
+done
+
+#	the items that have the tag, each path ended by a NUL (a name can contain a
+#	newline)
+find_tagged() {
+	local folder=$1
+	if (( ! scan )) && mdutil -s "$folder" 2>/dev/null | grep -q "Indexing enabled"; then
+		#	== is a wildcard match in Spotlight queries: escape \ " and *;
+		#	c: Finder tags don't depend on case
+		local q=${tag//\\/\\\\}
+		q=${q//\"/\\\"}
+		q=${q//\*/\\*}
+		mdfind -0 -onlyin "$folder" "kMDItemUserTags == \"$q\"c"
+	else
+		#	the tags are a binary property list of "name" or "name\ncolor" strings
+		local item plist i t
+		find "$folder" -xattrname com.apple.metadata:_kMDItemUserTags -print0 2>/dev/null |
+		while IFS= read -r -d '' item; do
+			plist=$(mktemp -t sequential-tag)
+			/usr/bin/xattr -px com.apple.metadata:_kMDItemUserTags "$item" 2>/dev/null | xxd -r -p > "$plist" || true
+			for (( i = 0; ; i++ )); do
+				t=$(plutil -extract $i raw -o - "$plist" 2>/dev/null) || break
+				if [[ ${(L)${t%%$'\n'*}} == ${(L)tag} ]]; then print -rn -- "$item"$'\0'; break; fi
+			done
+			rm -f "$plist"
+		done
+	fi
+}
+
+items=()
+for folder in "${folders[@]}"; do
+	for item in "${(@0)$(find_tagged "$folder")}"; do
+		#	only items in the folder (eg, not paths from a broken index)
+		if [[ -n $item && $item == "$folder"/* ]]; then items+=("$item"); fi
+	done
+done
+items=("${(@u)items:#}")	#	no empty lines or duplicates
+
+#	only the innermost tagged items
+if (( ! all && ${#items} )); then
+	typeset -A tagged has_tagged_item
+	for item in "${items[@]}"; do tagged[$item]=1; done
+	for item in "${items[@]}"; do
+		parent=${item:h}
+		while [[ $parent != / && $parent != . ]]; do
+			[[ -n ${tagged[$parent]-} ]] && has_tagged_item[$parent]=1
+			parent=${parent:h}
+		done
+	done
+	inner=()
+	for item in "${items[@]}"; do
+		[[ -z ${has_tagged_item[$item]-} ]] && inner+=("$item")
+	done
+	items=("${inner[@]}")
+fi
+
+#	the folder of links, eg "Set of the Day (Comics)"
+more=
+if (( ${#folders} > 1 )); then more=" +$(( ${#folders} - 1 ))"; fi
+name="$tag (${folders[1]:t}$more)"
+name=${name//[\/:]/-}
+links="$HOME/Library/Caches/com.SequentialX.Sequential/Tags/$name"
+mkdir -p "$links"
+find "$links" -mindepth 1 -maxdepth 1 -type l -delete
+
+typeset -A used
+for item in "${items[@]}"; do
+	[[ -e $item ]] || continue	#	the Spotlight index can be out of date
+	link=${item:t}
+	in_root=0
+	for folder in "${folders[@]}"; do [[ ${item:h} == $folder ]] && in_root=1; done
+	(( in_root )) || link="${item:h:t} - $link"
+	link=${link//:/-}
+	if [[ -n ${used[$link]-} ]]; then	#	"name 2.cbz", "name 3.cbz", ...
+		base=${link:r} ext=${link:e} n=2
+		[[ -d $item || -z $ext ]] && base=$link ext=
+		while [[ -n ${used[$base $n${ext:+.$ext}]-} ]]; do (( n++ )); done
+		link="$base $n${ext:+.$ext}"
+	fi
+	used[$link]=1
+	ln -s "$item" "$links/$link"
+done
+
+print -u2 "${0:t}: ${#used} items tagged \"$tag\""
+if (( open_it )); then
+	(( ${#used} )) || exit 1
+	open -b com.SequentialX.Sequential "$links"
+else
+	print -r -- "$links"
+fi

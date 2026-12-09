@@ -155,14 +155,27 @@ PGScanFolder(NSURL *URL, BOOL makeBookmarks, BOOL (^progress)(NSURL *entryURL))
 		@autoreleasepool {
 			if(progress && !progress(entryURL)) break;
 			if([PGIgnoredPaths containsObject:entryURL.path]) continue;
-			NSDictionary<NSURLResourceKey, id> *const values = [entryURL resourceValuesForKeys:keys error:NULL];
+			NSDictionary<NSURLResourceKey, id> *values = [entryURL resourceValuesForKeys:keys error:NULL];
 			if(!values || ![values[NSURLIsHiddenKey] isEqual:@NO]) continue;	//	not visible in the Finder
+			//	2026/12/09 a symbolic link is replaced by the file or folder it
+			//	points to (reading, Move to Trash, tags and Show in Finder act on
+			//	that), shown under the link's name; eg, a folder of links made by
+			//	Scripts/sequential-tag. A broken link is skipped
+			NSURL *fileURL = entryURL;
+			if([values[NSURLFileResourceTypeKey] isEqual:NSURLFileResourceTypeSymbolicLink]) {
+				fileURL = entryURL.URLByResolvingSymlinksInPath;
+				NSMutableDictionary<NSURLResourceKey, id> *const targetValues = [[fileURL resourceValuesForKeys:keys error:NULL] mutableCopy];
+				if(!targetValues || [fileURL isEqual:entryURL] ||
+				   [targetValues[NSURLFileResourceTypeKey] isEqual:NSURLFileResourceTypeSymbolicLink]) continue;
+				if(values[NSURLLocalizedNameKey]) targetValues[NSURLLocalizedNameKey] = values[NSURLLocalizedNameKey];
+				values = targetValues;
+			}
 			PGFolderScanEntry *const entry = [PGFolderScanEntry new];
-			entry.URL = entryURL;
+			entry.URL = fileURL;
 			entry.values = values;
 			//	a request per file (~25 ms each on a slow volume): the main thread
 			//	leaves them to -[PGDocument _makeBookmarkDataInBackground]
-			if(makeBookmarks) entry.bookmark = [entryURL bookmarkDataWithOptions:NSURLBookmarkCreationMinimalBookmark
+			if(makeBookmarks) entry.bookmark = [fileURL bookmarkDataWithOptions:NSURLBookmarkCreationMinimalBookmark
 				includingResourceValuesForKeys:nil relativeToURL:nil error:NULL];
 			[entries addObject:entry];
 		}
