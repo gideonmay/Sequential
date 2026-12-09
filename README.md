@@ -81,7 +81,7 @@ macOS 27 or later. Changes compared to chuchusoft's 2.6.0:
   Manual explains opening, loading, reading, slideshows, tags, Open Tagged,
   managing files and the sequential-tag command line tool; the same manual,
   with the keyboard shortcuts, is in [docs/Sequential Manual.pdf](docs/Sequential%20Manual.pdf)
-  to read offline (made with `swift Scripts/make-manual-pdf.swift`)
+  to read offline, with a table of contents, an index, bookmarks and links (made with `swift Scripts/make-manual-pdf.swift`)
 - fixed a crash when pressing a key whose menu shortcut has no target
 
 
