@@ -329,6 +329,12 @@ CA
                                     <action selector="toggleThumbnails:" target="-1" id="1203"/>
                                 </connections>
                             </menuItem>
+                            <menuItem title="Show Read-Ahead" id="RAh-mn-itm">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <connections>
+                                    <action selector="toggleReadAhead:" target="-1" id="RAh-ac-con"/>
+                                </connections>
+                            </menuItem>
                             <menuItem isSeparatorItem="YES" id="907">
                                 <modifierMask key="keyEquivalentModifierMask" command="YES"/>
                             </menuItem>

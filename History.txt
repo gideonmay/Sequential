@@ -46,7 +46,10 @@
   followed.
 - the next image (in the direction of the last page turn, also in the
   slideshow) is read in the background while a page is shown, so the page
-  turn doesn't wait for the disk or network; PDF pages and unloaded folders and archives aren't read ahead.
+  turn doesn't wait for the disk or network; PDF pages and unloaded folders
+  and archives aren't read ahead. View > Show Read-Ahead shows it in the
+  info: an open circle while the next image is read, a green dot when it's
+  ready.
 - View > Sort > Shuffle Folders and Archives (Control-Command-0): folders,
   archives and PDFs in a random order, the pages inside each one by name;
   Repeat All reshuffles them each round.

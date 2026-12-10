@@ -73,6 +73,14 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 		dotAttributes[NSForegroundColorAttributeName] = color;
 		[string appendAttributedString:[[NSAttributedString alloc] initWithString:@"\u25CF" attributes:dotAttributes]];
 	}
+	//	2026/12/10 the next image's read-ahead: an open circle while it's read, a green dot when it's ready
+	if(PGReadAheadNone != self.readAheadState) {
+		NSMutableDictionary *const dotAttributes = [attributes mutableCopy];
+		BOOL const ready = PGReadAheadReady == self.readAheadState;
+		dotAttributes[NSForegroundColorAttributeName] = ready ? NSColor.systemGreenColor : [NSColor colorWithWhite:1.0f alpha:0.6f];
+		[string appendAttributedString:[[NSAttributedString alloc] initWithString:@" " attributes:attributes]];
+		[string appendAttributedString:[[NSAttributedString alloc] initWithString:ready ? @"\u25CF" : @"\u25CB" attributes:dotAttributes]];
+	}
 	return string;
 #elif 1
 	return [[[NSAttributedString alloc] initWithString:self.stringValue attributes:@{
@@ -118,6 +126,14 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 	_tagColors = [colors copy];
 	[self setNeedsDisplay:YES];
 	[self PG_postNotificationName:PGBezelPanelFrameShouldChangeNotification];
+}
+- (void)setReadAheadState:(PGReadAheadState)state	//	2026/12/10 added
+{
+	if(state == _readAheadState) return;
+	BOOL const resize = (PGReadAheadNone == state) != (PGReadAheadNone == _readAheadState);
+	_readAheadState = state;
+	[self setNeedsDisplay:YES];
+	if(resize) [self PG_postNotificationName:PGBezelPanelFrameShouldChangeNotification];
 }
 - (void)setIndex:(NSUInteger)anInt
 {

@@ -72,6 +72,7 @@
 "Timer" = "Timer";
 "Grow" = "Grow";
 "Show Thumbnails" = "Show Thumbnails";
+"Show Read-Ahead" = "Show Read-Ahead";	/* 2026/12/10 added */
 "Save Copy as Desktop Picture…" = "Save Copy as Desktop Picture…";
 "Set as Desktop Picture" = "Set as Desktop Picture";
 "Turn Animation On" = "Turn Animation On";

@@ -210,6 +210,9 @@ SetControlAttributedStringValue(NSControl *c, NSAttributedString *anObject) {
 @property (nonatomic, assign) BOOL spreadSuppressed;	//	show the next page alone
 @property (nonatomic, strong) CALayer *kenBurnsLayer;	//	2026/10/28 added
 @property (nonatomic, strong) NSBitmapImageRep *kenBurnsImage;	//	2026/10/28 added
+@property (nonatomic, strong) PGNode *readAheadNode;	//	2026/12/10 added: the next page being read ahead
+@property (nonatomic, strong) id readAheadObserver;	//	2026/12/10 added: its PGNodeReadyForViewingNotification (a block observer, so -PG_removeObserver:name: for the active node can't remove it, nor it the active node's)
+@property (nonatomic, assign) PGReadAheadState readAheadState;	//	2026/12/10 added
 
 - (NSBitmapImageRep *)_snapshotForPageTransition;	//	2026/10/28 added
 - (void)_runPageTransitionFromSnapshot:(NSBitmapImageRep *)before;	//	2026/10/28 added
@@ -231,6 +234,7 @@ SetControlAttributedStringValue(NSControl *c, NSAttributedString *anObject) {
 - (BOOL)_nodeMatchesTagFilter:(PGNode *)node;	//	2026/10/28 added
 - (BOOL (^)(PGNode *))_tagFilterTest;	//	2026/12/10 added: nil without a tag filter
 - (void)_preloadNextPage;	//	2026/12/10 added
+- (void)_setReadAheadNode:(PGNode *)node state:(PGReadAheadState)state;	//	2026/12/10 added
 - (void)_performLoadingDeferredArchives:(void (^)(void))block;	//	2026/10/28 added
 - (BOOL)_tryToGoForward:(BOOL)forward allowAlerts:(BOOL)flag;	//	2026/10/28 added
 - (PGNode *)_nodeMatchingTagFilterFrom:(PGNode *)node forward:(BOOL)forward;	//	2026/10/28 added
@@ -2771,6 +2775,7 @@ PGFinderTagImage(NSColor *color)
 	_spreadPartner = nil;
 	_spreadFirstRep = nil;
 	_spreadShown = NO;
+	[self _setReadAheadNode:nil state:PGReadAheadNone];	//	2026/12/10 added
 #if __has_feature(objc_arc)
 	_activeNode = aNode;
 #else
@@ -2847,7 +2852,36 @@ PGFinderTagImage(NSColor *color)
 	//	would change the page that's shown
 	if(!next || next == active || next == _spreadPartner || !next.isViewable ||
 	   ![next.resourceAdapter isKindOfClass:[PGGenericImageAdapter class]]) return;
-	[next becomeViewed];	//	nobody observes its PGNodeReadyForViewingNotification
+	[self _setReadAheadNode:next state:PGReadAheadReading];
+	[next becomeViewed];	//	when it's cached, it's ready at once
+	if(self.readAheadNode == next && !next.isReading) [self _setReadAheadNode:next state:PGReadAheadReady];
+}
+//	2026/12/10 added: shown in the info panel with View > Show Read-Ahead
+- (void)_setReadAheadNode:(PGNode *)node state:(PGReadAheadState)state
+{
+	if(node != _readAheadNode || PGReadAheadReading != state) {
+		if(_readAheadObserver) [NSNotificationCenter.defaultCenter removeObserver:_readAheadObserver];
+		_readAheadObserver = nil;
+	}
+	_readAheadNode = node;
+	_readAheadState = node ? state : PGReadAheadNone;
+	if(node && PGReadAheadReading == state && !_readAheadObserver) {
+		__weak PGDisplayController *const weakSelf = self;
+		_readAheadObserver = [NSNotificationCenter.defaultCenter addObserverForName:PGNodeReadyForViewingNotification object:node queue:nil usingBlock:^(NSNotification *note) {
+			PGDisplayController *const strongSelf = weakSelf;
+			if(strongSelf.readAheadNode != note.object) return;
+			if(note.userInfo[PGImageRepKey]) [strongSelf _setReadAheadNode:note.object state:PGReadAheadReady];
+			else [strongSelf _setReadAheadNode:nil state:PGReadAheadNone];	//	the read failed
+		}];
+	}
+	BOOL const shows = [NSUserDefaults.standardUserDefaults boolForKey:PGShowsReadAheadKey];
+	((PGInfoView *)_infoPanel.contentView).readAheadState = shows ? _readAheadState : PGReadAheadNone;
+}
+- (IBAction)toggleReadAhead:(id)sender
+{
+	NSUserDefaults *const d = NSUserDefaults.standardUserDefaults;
+	[d setBool:![d boolForKey:PGShowsReadAheadKey] forKey:PGShowsReadAheadKey];
+	[self _setReadAheadNode:_readAheadNode state:_readAheadState];
 }
 - (NSSize)_sizeForImageRep:(NSImageRep *)rep orientation:(PGOrientation)orientation
 {
@@ -3307,6 +3341,7 @@ PGFinderTagImage(NSColor *color)
 	if(@selector(toggleColorInversion:) == action) anItem.state = self.imageView.wantsLayer;
 	if(@selector(toggleTwoPageSpread:) == action) anItem.state = self._spreadsEnabled;	//	2026/10/28 added
 	if(@selector(toggleKenBurns:) == action) anItem.state = [[NSUserDefaults standardUserDefaults] boolForKey:PGKenBurnsKey];	//	2026/10/28 added
+	if(@selector(toggleReadAhead:) == action) anItem.state = [[NSUserDefaults standardUserDefaults] boolForKey:PGShowsReadAheadKey];	//	2026/12/10 added
 	if(@selector(changeBackgroundStyle:) == action) anItem.state = [[NSUserDefaults standardUserDefaults] integerForKey:PGBackgroundStyleKey] == tag;
 	if(@selector(changeTagFilter:) == action) {	//	2026/10/28 added
 		NSArray<NSString *> *const labels = NSWorkspace.sharedWorkspace.fileLabels;

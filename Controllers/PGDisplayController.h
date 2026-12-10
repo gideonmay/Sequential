@@ -124,6 +124,7 @@ extern NSString *const PGDisplayControllerTimerDidChangeNotification;
 - (IBAction)changePageTransitionStyle:(id)sender;	//	2026/10/28 added
 - (IBAction)changePageTransitionDuration:(id)sender;	//	2026/10/28 added
 - (IBAction)toggleKenBurns:(id)sender;	//	2026/10/28 added
+- (IBAction)toggleReadAhead:(id)sender;	//	2026/12/10 added: View > Show Read-Ahead
 - (IBAction)toggleTwoPageSpread:(id)sender;	//	2026/10/28 added
 - (IBAction)changeFolderDepth:(id)sender;	//	2026/10/28 added
 - (IBAction)changeBackgroundStyle:(id)sender;	//	2026/10/28 added

@@ -73,6 +73,7 @@ NSString *const PGPageTransitionStyleKey = @"PGPageTransitionStyle";	//	2026/10/
 NSString *const PGPageTransitionDurationKey = @"PGPageTransitionDuration";	//	2026/10/28 added
 NSString *const PGBackgroundStyleKey = @"PGBackgroundStyle";	//	2026/10/28 added
 NSString *const PGKenBurnsKey = @"PGKenBurns";	//	2026/10/28 added
+NSString *const PGShowsReadAheadKey = @"PGShowsReadAhead";	//	2026/12/10 added
 NSString *const PGTwoPageSpreadKey = @"PGTwoPageSpread";	//	2026/10/28 added
 NSString *const PGRecentTagsKey = @"PGRecentTags";	//	2026/12/09 added
 
@@ -234,6 +235,7 @@ PGTaggedItemsFolder(void)
 		PGPageTransitionDurationKey: @500,
 		PGBackgroundStyleKey: @(PGAmbientBackground),
 		PGKenBurnsKey: @NO,
+		PGShowsReadAheadKey: @NO,	//	2026/12/10 added
 		PGTwoPageSpreadKey: @NO,
 		PGRecentTagsKey: @[],	//	2026/12/09 added
 

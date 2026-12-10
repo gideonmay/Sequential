@@ -46,6 +46,12 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 @property (nonatomic, assign) NSUInteger currentFolderCount;	//	2023/10/01 added
 @property (nonatomic, copy) NSArray<NSColor *> *tagColors;	//	2026/10/28 added: the image's Finder tags, drawn as dots after the name
 @property (readonly) BOOL showsProgressBar;
+typedef NS_ENUM(NSInteger, PGReadAheadState) {	//	2026/12/10 added
+	PGReadAheadNone = 0,
+	PGReadAheadReading,	//	the next image is being read
+	PGReadAheadReady,	//	the next image has been read
+};
+@property (nonatomic, assign) PGReadAheadState readAheadState;	//	2026/12/10 added: drawn as a dot after the name
 @property (nonatomic, assign) PGRectCorner originCorner;
 
 @end

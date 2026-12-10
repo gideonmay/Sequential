@@ -54,6 +54,7 @@ extern NSString *const PGPageTransitionStyleKey;	//	2026/10/28 added
 extern NSString *const PGPageTransitionDurationKey;	//	2026/10/28 added (milliseconds)
 extern NSString *const PGBackgroundStyleKey;	//	2026/10/28 added (PGBackgroundStyle)
 extern NSString *const PGKenBurnsKey;	//	2026/10/28 added (BOOL)
+extern NSString *const PGShowsReadAheadKey;	//	2026/12/10 added (BOOL)
 extern NSString *const PGTwoPageSpreadKey;	//	2026/10/28 added (BOOL)
 extern NSString *const PGRecentTagsKey;	//	2026/12/09 added (array of strings, for File > Open Tagged)
 
