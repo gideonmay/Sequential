@@ -98,6 +98,7 @@ final class Renderer: NSObject, WKNavigationDelegate {
 		let script = """
 			const style = document.createElement('style');
 			style.textContent = `
+				* { font-variant-ligatures: none; }	/* their glyphs come out as wrong characters in the PDF's text */
 				tr { display: block; border-top: 1px solid #bbb; white-space: nowrap; }
 				td { display: inline-block; vertical-align: top; border: 0; box-sizing: border-box; white-space: normal; }
 				td:first-child { width: 68%; }
@@ -253,6 +254,7 @@ let css = (try? String(contentsOf: helpFolder.appendingPathComponent("main.css")
 func listPage(title: String, body: String) -> String {
 	"""
 	<!DOCTYPE html><html><head><meta charset="utf-8"><style>\(css)
+	* { font-variant-ligatures: none; }
 	h1 { margin-bottom: 0.8em; }
 	.line { display: flex; align-items: baseline; margin: 0.25em 0; }
 	.line .fill { flex: 1; border-bottom: 1px dotted #999; margin: 0 0.4em; }
