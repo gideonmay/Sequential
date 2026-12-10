@@ -463,14 +463,19 @@ static void PGShuffle(NSMutableArray *array, NSUInteger start)
 }
 - (PGNode *)shuffledPageAfter:(PGNode *)node forward:(BOOL)forward passingTest:(BOOL (^)(PGNode *node))test
 {
+	return [self shuffledPageAfter:node forward:forward passingTest:test loadingContainers:YES];
+}
+//	without loading, nil at the end of the loaded pages (to preload the next page)
+- (PGNode *)shuffledPageAfter:(PGNode *)node forward:(BOOL)forward passingTest:(BOOL (^)(PGNode *node))test loadingContainers:(BOOL)load
+{
 	[self _updateShuffledPagesAfter:node];
 	NSUInteger i = node ? [_shuffledPages indexOfObjectIdenticalTo:node] : NSNotFound;
-	if(i == NSNotFound) return [self shuffledPageFirst:forward passingTest:test];
+	if(i == NSNotFound) return load ? [self shuffledPageFirst:forward passingTest:test] : nil;
 	for(;;) {
 		if(forward) {
 			while(++i < _shuffledPages.count) if([self _isShownPage:_shuffledPages[i] passingTest:test]) return _shuffledPages[i];
 			//	the end: the pages of a folder or archive that wasn't loaded yet
-			if(![self _loadRandomDeferredContainerPassingTest:test]) return nil;
+			if(!load || ![self _loadRandomDeferredContainerPassingTest:test]) return nil;
 			[self _updateShuffledPagesAfter:node];
 			i = [_shuffledPages indexOfObjectIdenticalTo:node];
 			if(i == NSNotFound) return [self shuffledPageFirst:YES passingTest:test];

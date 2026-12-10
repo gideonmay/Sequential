@@ -127,6 +127,7 @@ extern NSString *const PGDocumentUpdateRecursivelyKey;
 //	random one, whose node passes test) is loaded
 @property (readonly) BOOL shufflesAllPages;
 - (PGNode *)shuffledPageAfter:(PGNode *)node forward:(BOOL)forward passingTest:(BOOL (^)(PGNode *node))test;	//	nil at the end
+- (PGNode *)shuffledPageAfter:(PGNode *)node forward:(BOOL)forward passingTest:(BOOL (^)(PGNode *node))test loadingContainers:(BOOL)load;	//	2026/12/10 added
 - (PGNode *)shuffledPageFirst:(BOOL)first passingTest:(BOOL (^)(PGNode *node))test;
 - (void)reshufflePagesStartingWith:(PGNode *)node;
 - (NSUInteger)shuffledIndexOfPage:(PGNode *)node;	//	its place in the list (the page number shown), or NSNotFound

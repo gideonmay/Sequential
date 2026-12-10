@@ -230,6 +230,7 @@ SetControlAttributedStringValue(NSControl *c, NSAttributedString *anObject) {
 - (PGNode *)_firstOfFolderMatchingTagFilterFrom:(PGNode *)node next:(BOOL)flag;	//	2026/11/02 added
 - (BOOL)_nodeMatchesTagFilter:(PGNode *)node;	//	2026/10/28 added
 - (BOOL (^)(PGNode *))_tagFilterTest;	//	2026/12/10 added: nil without a tag filter
+- (void)_preloadNextPage;	//	2026/12/10 added
 - (void)_performLoadingDeferredArchives:(void (^)(void))block;	//	2026/10/28 added
 - (BOOL)_tryToGoForward:(BOOL)forward allowAlerts:(BOOL)flag;	//	2026/10/28 added
 - (PGNode *)_nodeMatchingTagFilterFrom:(PGNode *)node forward:(BOOL)forward;	//	2026/10/28 added
@@ -2818,6 +2819,35 @@ PGFinderTagImage(NSColor *color)
 #endif
 	_loadingGraphic = nil;
 	[self PG_postNotificationName:PGDisplayControllerActiveNodeWasReadNotification];
+	//	2026/12/10 added: once the page is shown
+	PGNode *const shown = self.activeNode;
+	dispatch_async(dispatch_get_main_queue(), ^{
+		if(self.activeNode == shown && !self->_reading) [self _preloadNextPage];
+	});
+}
+//	2026/12/10 added: reads the page that comes next in the direction of the last
+//	page turn (also for the Timer), so it's shown at once; the image is kept in
+//	the document's cache of read images (-[PGDocument noteNodeDidCache:]).
+//	Folders and archives that aren't loaded yet aren't loaded for it
+- (void)_preloadNextPage
+{
+	PGDocument *const doc = self.activeDocument;
+	PGNode *const active = self.activeNode;
+	if(!doc || !active) return;
+	BOOL const forward = _pageTransitionForward;
+	__block PGNode *next = nil;
+	[PGResourceAdapter performWithoutLoadingDeferredContainers:^{
+		if(doc.shufflesAllPages) next = [doc shuffledPageAfter:active forward:forward passingTest:self._tagFilterTest loadingContainers:NO];
+		else {
+			PGNode *const from = forward && self->_spreadPartner ? self->_spreadPartner : active;
+			next = [self _nodeMatchingTagFilterFrom:[from.resourceAdapter sortedViewableNodeNext:forward] forward:forward];
+		}
+	}];
+	//	only image files: PDF pages share one image rep and set its page, which
+	//	would change the page that's shown
+	if(!next || next == active || next == _spreadPartner || !next.isViewable ||
+	   ![next.resourceAdapter isKindOfClass:[PGGenericImageAdapter class]]) return;
+	[next becomeViewed];	//	nobody observes its PGNodeReadyForViewingNotification
 }
 - (NSSize)_sizeForImageRep:(NSImageRep *)rep orientation:(PGOrientation)orientation
 {
