@@ -229,6 +229,7 @@ SetControlAttributedStringValue(NSControl *c, NSAttributedString *anObject) {
 - (PGNode *)_nodeForFinderTags;	//	2026/11/02 added
 - (PGNode *)_firstOfFolderMatchingTagFilterFrom:(PGNode *)node next:(BOOL)flag;	//	2026/11/02 added
 - (BOOL)_nodeMatchesTagFilter:(PGNode *)node;	//	2026/10/28 added
+- (BOOL (^)(PGNode *))_tagFilterTest;	//	2026/12/10 added: nil without a tag filter
 - (void)_performLoadingDeferredArchives:(void (^)(void))block;	//	2026/10/28 added
 - (BOOL)_tryToGoForward:(BOOL)forward allowAlerts:(BOOL)flag;	//	2026/10/28 added
 - (PGNode *)_nodeMatchingTagFilterFrom:(PGNode *)node forward:(BOOL)forward;	//	2026/10/28 added
@@ -921,6 +922,13 @@ PGFinderTagImage(NSColor *color)
 
 - (IBAction)firstPage:(id)sender
 {
+	PGDocument *const doc = self.activeDocument;
+	if(doc.shufflesAllPages) {	//	2026/12/10 added
+		PGNode *const first = [doc shuffledPageFirst:YES passingTest:self._tagFilterTest];
+		if(first) [self setActiveNode:first forward:YES];
+		else NSBeep();
+		return;
+	}
 	[self _performLoadingDeferredArchives:^{	//	2026/10/28 archives are loaded when needed
 		//	2026/11/02 the first page that matches the tag filter
 		[self setActiveNode:[self _nodeMatchingTagFilterFrom:[self.activeDocument.node.resourceAdapter sortedViewableNodeFirst:YES] forward:YES] forward:YES];
@@ -928,6 +936,13 @@ PGFinderTagImage(NSColor *color)
 }
 - (IBAction)lastPage:(id)sender
 {
+	PGDocument *const doc = self.activeDocument;
+	if(doc.shufflesAllPages) {	//	2026/12/10 added
+		PGNode *const last = [doc shuffledPageFirst:NO passingTest:self._tagFilterTest];
+		if(last) [self setActiveNode:last forward:NO];
+		else NSBeep();
+		return;
+	}
 	[self _performLoadingDeferredArchives:^{	//	2026/10/28 archives are loaded when needed
 		//	2026/11/02 the last page that matches the tag filter
 		[self setActiveNode:[self _nodeMatchingTagFilterFrom:[self.activeDocument.node.resourceAdapter sortedViewableNodeFirst:NO] forward:NO] forward:NO];
@@ -1423,6 +1438,16 @@ PGFinderTagImage(NSColor *color)
 	//	2026/10/28 two pages side by side: forwards, the page after the second one;
 	//	backwards, the spread that ends with the previous page (decided when the
 	//	pages have been read, see -nodeReadyForViewing:)
+	//	2026/12/10 Shuffle All Pages: the next page in the document's list
+	PGDocument *const doc = self.activeDocument;
+	if(doc.shufflesAllPages) {
+		if([self tryToSetActiveNode:[doc shuffledPageAfter:self.activeNode forward:forward passingTest:self._tagFilterTest] forward:forward]) return YES;
+		[self prepareToLoop];
+		//	(not the current page, which can come first in the new order)
+		PGNode *node = [doc shuffledPageFirst:forward passingTest:self._tagFilterTest];
+		if(node && node == self.activeNode) node = [doc shuffledPageAfter:node forward:forward passingTest:self._tagFilterTest];
+		return [self tryToLoopForward:forward toNode:node pageForward:forward allowAlerts:flag];
+	}
 	PGNode *const from = forward && _spreadShown && _spreadPartner ? _spreadPartner : self.activeNode;
 	if(self._spreadsEnabled) {
 		if(!forward) {
@@ -1450,6 +1475,12 @@ PGFinderTagImage(NSColor *color)
 	if(!file) return NO;
 	NSArray<NSNumber *> *const labels = file.identifier.tagLabels;
 	return PGAnyTagFilter == filter ? labels.count > 0 : [labels containsObject:@(filter)];
+}
+- (BOOL (^)(PGNode *))_tagFilterTest	//	2026/12/10 added
+{
+	if(!self.activeDocument.tagFilter) return nil;
+	__weak PGDisplayController *const weakSelf = self;
+	return ^BOOL(PGNode *node) { return [weakSelf _nodeMatchesTagFilter:node]; };
 }
 - (PGNode *)_nodeMatchingTagFilterFrom:(PGNode *)node forward:(BOOL)forward	//	2026/10/28 added
 {
@@ -1489,8 +1520,14 @@ PGFinderTagImage(NSColor *color)
 	NSInteger const previousFilter = doc.tagFilter;
 	doc.tagFilter = [sender tag];
 	if(![self _nodeMatchesTagFilter:self.activeNode]) {
-		PGNode *match = [self _nodeMatchingTagFilterFrom:[self.activeNode.resourceAdapter sortedViewableNodeNext:YES] forward:YES];
-		if(!match) match = [self _nodeMatchingTagFilterFrom:[doc.node.resourceAdapter sortedViewableNodeFirst:YES] forward:YES];
+		PGNode *match;
+		if(doc.shufflesAllPages) {	//	2026/12/10 added
+			match = [doc shuffledPageAfter:self.activeNode forward:YES passingTest:self._tagFilterTest];
+			if(!match) match = [doc shuffledPageFirst:YES passingTest:self._tagFilterTest];
+		} else {
+			match = [self _nodeMatchingTagFilterFrom:[self.activeNode.resourceAdapter sortedViewableNodeNext:YES] forward:YES];
+			if(!match) match = [self _nodeMatchingTagFilterFrom:[doc.node.resourceAdapter sortedViewableNodeFirst:YES] forward:YES];
+		}
 		if(match) [self setActiveNode:match forward:YES];
 		else {
 			doc.tagFilter = previousFilter;
@@ -1502,13 +1539,23 @@ PGFinderTagImage(NSColor *color)
 - (void)loopForward:(BOOL)flag
 {
 	[self prepareToLoop];
+	PGDocument *const doc = self.activeDocument;
+	if(doc.shufflesAllPages) {	//	2026/12/10 added
+		[self tryToLoopForward:flag toNode:[doc shuffledPageFirst:flag passingTest:self._tagFilterTest] pageForward:flag allowAlerts:YES];
+		return;
+	}
 	[self tryToLoopForward:flag toNode:[self _nodeMatchingTagFilterFrom:[self.activeDocument.node.resourceAdapter sortedViewableNodeFirst:flag] forward:flag] pageForward:flag allowAlerts:YES];	//	2026/11/02 tag filter
 }
 - (void)prepareToLoop
 {
 	PGSortOrder const o = self.activeDocument.sortOrder;
-	if(!(PGSortRepeatMask & o) || (PGSortOrderMask & o) != PGSortShuffle) return;
 	PGDocument *const doc = self.activeDocument;
+	//	2026/12/10 Shuffle All Pages: a new order for the next round
+	if(PGSortRepeatMask & o && doc.shufflesAllPages) {
+		[doc reshufflePagesStartingWith:nil];
+		return;
+	}
+	if(!(PGSortRepeatMask & o) || (PGSortOrderMask & o) != PGSortShuffle) return;
 	[doc.node noteSortOrderDidChange]; // Reshuffle.
 	[doc noteSortedChildrenDidChange];
 }
@@ -1789,7 +1836,8 @@ PGFinderTagImage(NSColor *color)
 }
 - (BOOL)_spreadsEnabled	//	2026/10/28 added
 {
-	return [[NSUserDefaults standardUserDefaults] boolForKey:PGTwoPageSpreadKey];
+	//	2026/12/10 not with Shuffle All Pages: the next page is a random one
+	return [[NSUserDefaults standardUserDefaults] boolForKey:PGTwoPageSpreadKey] && !self.activeDocument.shufflesAllPages;
 }
 - (BOOL)_isSpreadPage:(PGNode *)node	//	2026/10/28 added
 {
@@ -1816,6 +1864,23 @@ PGFinderTagImage(NSColor *color)
 {
 	PGNode *const changedNode = aNotif.userInfo[PGDocumentNodeKey];
 	NSArray *const removedChildren = aNotif.userInfo[PGDocumentRemovedChildrenKey];
+	//	2026/12/10 Shuffle All Pages: the next page in the list that isn't removed
+	PGDocument *const doc = self.activeDocument;
+	if(doc.shufflesAllPages && self.activeNode && [removedChildren containsObject:[self.activeNode ancestorThatIsChildOfNode:changedNode]]) {
+		BOOL (^const filter)(PGNode *) = self._tagFilterTest;
+		BOOL (^const test)(PGNode *) = ^BOOL(PGNode *n) {
+			return ![removedChildren containsObject:[n ancestorThatIsChildOfNode:changedNode]] && (!filter || filter(n));
+		};
+		__block PGNode *next = nil;
+		[PGResourceAdapter performWithoutLoadingDeferredContainers:^{	//	not while nodes are being removed
+			next = [doc shuffledPageAfter:self.activeNode forward:YES passingTest:test];
+			if(!next) next = [doc shuffledPageAfter:self.activeNode forward:NO passingTest:test];
+		}];
+		if(next) {
+			[self setActiveNode:next forward:YES];
+			return;
+		}
+	}
 	PGNode *node = [self.activeNode.resourceAdapter sortedViewableNodeNext:YES afterRemovalOfChildren:removedChildren fromNode:changedNode];
 	if(!node) node = [self.activeNode.resourceAdapter sortedViewableNodeNext:NO afterRemovalOfChildren:removedChildren fromNode:changedNode];
 	//	2026/11/02 with a tag filter, the next (or previous) page that matches it
@@ -2810,6 +2875,11 @@ PGFinderTagImage(NSColor *color)
 	PGInfoView *const infoView = (PGInfoView *)_infoPanel.contentView;
 
 	_displayImageIndex = anra.viewableNodeIndex;
+	//	2026/12/10 Shuffle All Pages: the place in the shuffled order
+	if(self.activeDocument.shufflesAllPages) {
+		NSUInteger const i = [self.activeDocument shuffledIndexOfPage:an];
+		if(i != NSNotFound) _displayImageIndex = i;
+	}
 
 	infoView.index = _displayImageIndex;
 
@@ -3256,7 +3326,7 @@ PGFinderTagImage(NSColor *color)
 	if(@selector(changeSortOrder:) == action) anItem.state = (PGSortOrderMask & self.activeDocument.sortOrder) == tag;
 	if(@selector(changeSortDirection:) == action) {
 		anItem.state = tag == (PGSortDescendingMask & self.activeDocument.sortOrder);
-		if((self.activeDocument.sortOrder & PGSortOrderMask) == PGSortShuffle) return NO;
+		if((self.activeDocument.sortOrder & PGSortOrderMask) == PGSortShuffle || self.activeDocument.shufflesAllPages) return NO;	//	2026/12/10 PGSortShuffleAll
 	}
 	if(@selector(changeSortRepeat:) == action) anItem.state = (PGSortRepeatMask & self.activeDocument.sortOrder) == tag;
 

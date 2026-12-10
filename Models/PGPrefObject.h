@@ -59,6 +59,7 @@ typedef NS_OPTIONS(NSUInteger, PGSortOrder) {
 	PGSortBySize         = 4,
 	PGSortByKind         = 5,
 	PGSortShuffle        = 100,
+	PGSortShuffleAll     = 101,	//	2026/12/10 added: all the pages in one random order, across folders and archives (see -[PGDocument shuffledPageAfter:...])
 	PGSortInnateOrder    = 200,
 	PGSortOptionsMask    = 0x7FFF0000,
 	PGSortDescendingMask = 1 << 16,

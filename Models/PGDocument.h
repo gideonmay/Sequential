@@ -120,6 +120,17 @@ extern NSString *const PGDocumentUpdateRecursivelyKey;
 - (void)moveNodesToTrash:(NSArray<PGNode *> *)nodes;	//	files on disk only; beeps if there are none
 - (BOOL)setFinderTags:(NSArray<NSString *> *)tags ofNode:(PGNode *)node actionName:(NSString *)actionName;
 
+//	2026/12/10 added: View > Sort > Shuffle All Pages (PGSortShuffleAll) shows
+//	the pages in one random order across the folders and archives, kept in a
+//	list: pages that are loaded later are put at random places after the
+//	current page, and when the list ends, an unloaded folder or archive (a
+//	random one, whose node passes test) is loaded
+@property (readonly) BOOL shufflesAllPages;
+- (PGNode *)shuffledPageAfter:(PGNode *)node forward:(BOOL)forward passingTest:(BOOL (^)(PGNode *node))test;	//	nil at the end
+- (PGNode *)shuffledPageFirst:(BOOL)first passingTest:(BOOL (^)(PGNode *node))test;
+- (void)reshufflePagesStartingWith:(PGNode *)node;
+- (NSUInteger)shuffledIndexOfPage:(PGNode *)node;	//	its place in the list (the page number shown), or NSNotFound
+
 - (void)noteNode:(PGNode *)node willRemoveNodes:(NSArray *)anArray;
 - (void)noteSortedChildrenDidChange;
 - (void)noteNodeIsViewableDidChange:(PGNode *)node;

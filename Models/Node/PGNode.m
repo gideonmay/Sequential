@@ -335,7 +335,8 @@ PGNodeMenuDelegate(void)
 		case PGSortBySize:         r = CompareByteSize(GetByteSizeForSortingOrDisplay(self.resourceAdapter),
 														GetByteSizeForSortingOrDisplay(node.resourceAdapter)); break;
 		case PGSortByKind:         r = [dp1.kindString compare:dp2.kindString]; break;
-		case PGSortShuffle:        return random() & 1 ? NSOrderedAscending : NSOrderedDescending;
+		case PGSortShuffle:
+		case PGSortShuffleAll:     return random() & 1 ? NSOrderedAscending : NSOrderedDescending;	//	2026/12/10 PGSortShuffleAll
 	}
 	return (NSOrderedSame == r ? [self.identifier.displayName PG_localizedCaseInsensitiveNumericCompare:node.identifier.displayName] : r) * d; // If the actual sort order doesn't produce a distinct ordering, then sort by name too.
 }

@@ -419,6 +419,9 @@ static NSUInteger PGSuspendedLoadingDeferredContainers = 0;	//	2026/12/08 added
 {
 	return nil;
 }
+- (void)addDeferredFolders:(NSMutableArray<PGContainerAdapter *> *)folders archives:(NSMutableArray<PGContainerAdapter *> *)archives includingBusy:(BOOL)busy	//	2026/12/10 added
+{
+}
 + (void)performOnMainQueueWhenNotLoading:(void (^)(void))block	//	2026/12/08 added
 {
 	dispatch_async(dispatch_get_main_queue(), ^{

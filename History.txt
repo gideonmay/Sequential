@@ -44,6 +44,12 @@
   files, folders and archives in a folder that have a Finder tag (eg,
   sequential-tag "Set of the Day" ~/Comics); symbolic links in folders are
   followed.
+- View > Sort > Shuffle All Pages (Command-Option-0): the pages of all the
+  folders and archives in one random order (Shuffle shuffles within each
+  folder or archive). Pages read later in the background are put at random
+  places after the current page; when the order runs out before everything
+  has been read, a random folder or archive is read at once. The page
+  number counts in the shuffled order; Repeat All reshuffles each round.
 - Help > Sequential Manual: a manual in the Help book (English), with a
   section on the sequential-tag command line tool; docs/Sequential Manual.pdf
   is the same manual and the keyboard shortcuts, to read offline, with a

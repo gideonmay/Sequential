@@ -149,6 +149,9 @@ typedef NS_ENUM(NSInteger, PGRecursionPolicy) {
 - (PGContainerAdapter *)sortedFirstDeferredFolder;
 //	2026/12/08 added: the same for archives (a PGArchiveAdapter)
 - (PGContainerAdapter *)sortedFirstDeferredArchive;
+//	2026/12/10 added: the deferred folders and archives in self (busy: also
+//	those being loaded in the background)
+- (void)addDeferredFolders:(NSMutableArray<PGContainerAdapter *> *)folders archives:(NSMutableArray<PGContainerAdapter *> *)archives includingBusy:(BOOL)busy;
 //	2026/12/08 added: serial (the volume may serve one request at a time)
 + (dispatch_queue_t)backgroundLoadingQueue;
 //	2026/12/08 added: on the main queue, once the Loading panel isn't shown

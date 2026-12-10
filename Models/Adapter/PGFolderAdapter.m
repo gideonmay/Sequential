@@ -302,6 +302,11 @@ PGScanFolder(NSURL *URL, BOOL makeBookmarks, BOOL (^progress)(NSURL *entryURL))
 	if(self.deferred) return self.scanning ? nil : self;
 	return [super sortedFirstDeferredFolder];
 }
+- (void)addDeferredFolders:(NSMutableArray<PGContainerAdapter *> *)folders archives:(NSMutableArray<PGContainerAdapter *> *)archives includingBusy:(BOOL)busy	//	2026/12/10 added
+{
+	if(!self.deferred) return [super addDeferredFolders:folders archives:archives includingBusy:busy];
+	if(busy || !self.scanning) [folders addObject:self];
+}
 - (void)loadDeferredFolderInBackground:(void (^)(void))completion
 {
 	NSParameterAssert(self.deferred && !self.scanning);

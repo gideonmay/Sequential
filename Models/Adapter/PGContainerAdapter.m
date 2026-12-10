@@ -478,6 +478,10 @@ NSString *const PGMaxDepthKey = @"PGMaxDepth";
 	}
 	return nil;
 }
+- (void)addDeferredFolders:(NSMutableArray<PGContainerAdapter *> *)folders archives:(NSMutableArray<PGContainerAdapter *> *)archives includingBusy:(BOOL)busy	//	2026/12/10 added
+{
+	for(PGNode *const child in self.sortedChildren) [child.resourceAdapter addDeferredFolders:folders archives:archives includingBusy:busy];
+}
 - (PGContainerAdapter *)sortedFirstDeferredArchive	//	2026/12/08 added
 {
 	for(PGNode *const child in self.sortedChildren) {

@@ -379,6 +379,12 @@ CA
                                                 <action selector="changeSortOrder:" target="-1" id="1323"/>
                                             </connections>
                                         </menuItem>
+                                        <menuItem title="Shuffle All Pages" tag="101" keyEquivalent="0" id="SAl-mn-itm">
+                                            <modifierMask key="keyEquivalentModifierMask" option="YES" command="YES"/>
+                                            <connections>
+                                                <action selector="changeSortOrder:" target="-1" id="SAl-ac-con"/>
+                                            </connections>
+                                        </menuItem>
                                         <menuItem isSeparatorItem="YES" id="1312">
                                             <modifierMask key="keyEquivalentModifierMask" command="YES"/>
                                         </menuItem>

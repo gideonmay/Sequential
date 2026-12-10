@@ -221,6 +221,11 @@ static NSMutableDictionary<NSString *, XADArchive *> *PGParsedArchives;
 	if(_deferred) return _parsingInBackground || _backgroundParsingFailed ? nil : self;
 	return [super sortedFirstDeferredArchive];
 }
+- (void)addDeferredFolders:(NSMutableArray<PGContainerAdapter *> *)folders archives:(NSMutableArray<PGContainerAdapter *> *)archives includingBusy:(BOOL)busy	//	2026/12/10 added
+{
+	if(!_deferred) return [super addDeferredFolders:folders archives:archives includingBusy:busy];
+	if(busy || !(_parsingInBackground || _backgroundParsingFailed)) [archives addObject:self];
+}
 - (void)loadDeferredArchiveInBackground:(void (^)(void))completion
 {
 	NSParameterAssert(_deferred && !_parsingInBackground);

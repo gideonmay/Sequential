@@ -86,6 +86,8 @@ NSString *const PGDocumentUpdateRecursivelyKey = @"PGDocumentUpdateRecursively";
 @property (nonatomic, assign) BOOL backgroundLoadScheduled;	//	2026/12/08 added
 @property (nonatomic, assign) BOOL loadingInBackground;	//	2026/12/08 added
 @property (nonatomic, strong) NSMutableArray<PGResourceIdentifier *> *identifiersNeedingBookmarkData;	//	2026/12/08 added
+@property (nonatomic, strong) NSMutableArray<PGNode *> *shuffledPages;	//	2026/12/10 added: nil until needed
+@property (nonatomic, assign) BOOL shuffledPagesChanged;	//	2026/12/10 added: the tree changed since the list was updated
 
 - (PGNode *)_initialNode;
 - (void)_setInitialIdentifier:(PGResourceIdentifier *)ident;
@@ -354,12 +356,152 @@ NSString *const PGDocumentUpdateRecursivelyKey = @"PGDocumentUpdateRecursively";
 	//	the folders first, then the archives (their pages are counted once
 	//	they're loaded)
 	PGResourceAdapter *const root = self.node.resourceAdapter;
-	PGFolderAdapter *const folder = (PGFolderAdapter *)root.sortedFirstDeferredFolder;
-	PGArchiveAdapter *const archive = folder ? nil : (PGArchiveAdapter *)root.sortedFirstDeferredArchive;
+	PGFolderAdapter *folder;
+	PGArchiveAdapter *archive;
+	if(self.shufflesAllPages) {
+		//	2026/12/10 a random one, so that the first pages don't all come from
+		//	the first folder or archive
+		NSMutableArray<PGContainerAdapter *> *const folders = [NSMutableArray array], *const archives = [NSMutableArray array];
+		[root addDeferredFolders:folders archives:archives includingBusy:NO];
+		folder = folders.count ? (PGFolderAdapter *)folders[arc4random_uniform((uint32_t)folders.count)] : nil;
+		archive = folder || !archives.count ? nil : (PGArchiveAdapter *)archives[arc4random_uniform((uint32_t)archives.count)];
+	} else {
+		folder = (PGFolderAdapter *)root.sortedFirstDeferredFolder;
+		archive = folder ? nil : (PGArchiveAdapter *)root.sortedFirstDeferredArchive;
+	}
 	if(!folder && !archive) return;
 	self.loadingInBackground = YES;
 	if(folder) [folder loadDeferredFolderInBackground:completion];
 	else [archive loadDeferredArchiveInBackground:completion];
+}
+
+//	MARK: -	2026/12/10 added: Shuffle All Pages
+
+- (BOOL)shufflesAllPages
+{
+	return (self.sortOrder & PGSortOrderMask) == PGSortShuffleAll;
+}
+//	the viewable pages in the tree that are loaded (without loading others)
+- (NSMutableArray<PGNode *> *)_loadedPages
+{
+	NSMutableArray<PGNode *> *const pages = [NSMutableArray array];
+	PGResourceAdapter *const root = self.node.resourceAdapter;
+	[PGResourceAdapter performWithoutLoadingDeferredContainers:^{
+		for(PGNode *page = [root sortedViewableNodeFirst:YES]; page; page = [page.resourceAdapter sortedViewableNodeNext:YES])
+			if(!page.resourceAdapter.isContainer) [pages addObject:page];	//	not a folder or archive that's viewable while it's loading
+	}];
+	return pages;
+}
+static void PGShuffle(NSMutableArray *array, NSUInteger start)
+{
+	for(NSUInteger i = array.count; i > start + 1; i--) [array exchangeObjectAtIndex:i - 1 withObjectAtIndex:start + arc4random_uniform((uint32_t)(i - start))];
+}
+- (void)reshufflePagesStartingWith:(PGNode *)node
+{
+	_shuffledPages = [self _loadedPages];
+	PGShuffle(_shuffledPages, 0);
+	NSUInteger const i = node ? [_shuffledPages indexOfObjectIdenticalTo:node] : NSNotFound;
+	if(i != NSNotFound) [_shuffledPages exchangeObjectAtIndex:i withObjectAtIndex:0];
+	_shuffledPagesChanged = NO;
+}
+//	brings the list up to date with the tree: removed pages are dropped and
+//	new ones are put at random places after current (they haven't been seen)
+- (void)_updateShuffledPagesAfter:(PGNode *)current
+{
+	if(!_shuffledPages) return [self reshufflePagesStartingWith:current];
+	if(!_shuffledPagesChanged) return;
+	_shuffledPagesChanged = NO;
+	NSMutableArray<PGNode *> *const pages = [self _loadedPages];
+	//	by identity: -[PGNode isEqual:] compares identifiers (resolving their
+	//	URLs), and their hash can change
+	NSHashTable<PGNode *> *const inTree = [NSHashTable hashTableWithOptions:NSPointerFunctionsStrongMemory | NSPointerFunctionsObjectPointerPersonality];
+	NSHashTable<PGNode *> *const inList = [NSHashTable hashTableWithOptions:NSPointerFunctionsStrongMemory | NSPointerFunctionsObjectPointerPersonality];
+	for(PGNode *const page in pages) [inTree addObject:page];
+	for(PGNode *const page in _shuffledPages) [inList addObject:page];
+	NSUInteger i = current ? [_shuffledPages indexOfObjectIdenticalTo:current] : NSNotFound;
+	NSIndexSet *const removed = [_shuffledPages indexesOfObjectsPassingTest:^BOOL(PGNode *page, NSUInteger idx, BOOL *stop) { return ![inTree containsObject:page]; }];
+	if(i != NSNotFound) i -= [removed countOfIndexesInRange:NSMakeRange(0, i)];
+	[_shuffledPages removeObjectsAtIndexes:removed];
+	NSUInteger const after = i == NSNotFound ? 0 : i + 1;
+	for(PGNode *const page in pages) {
+		if([inList containsObject:page]) continue;
+		[_shuffledPages insertObject:page atIndex:after + arc4random_uniform((uint32_t)(_shuffledPages.count - after + 1))];
+	}
+}
+//	loads a random unloaded folder or archive (whose node passes test); NO if there's none
+- (BOOL)_loadRandomDeferredContainerPassingTest:(BOOL (^)(PGNode *node))test
+{
+	NSMutableArray<PGContainerAdapter *> *const folders = [NSMutableArray array], *const archives = [NSMutableArray array];
+	[self.node.resourceAdapter addDeferredFolders:folders archives:archives includingBusy:YES];
+	if(test) [archives filterUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(PGContainerAdapter *archive, NSDictionary *bindings) { return test(archive.node); }]];
+	NSMutableArray<PGContainerAdapter *> *const containers = folders.count ? folders : archives;
+	while(containers.count) {
+		NSUInteger const i = arc4random_uniform((uint32_t)containers.count);
+		PGContainerAdapter *const container = containers[i];
+		[containers removeObjectAtIndex:i];
+		__block BOOL loaded = NO;
+		if(test) [PGResourceAdapter performLoadingDeferredContainers:^{ loaded = [container loadDeferredChildrenIfAllowed]; } passingTest:test];
+		else [PGResourceAdapter performLoadingDeferredContainers:^{ loaded = [container loadDeferredChildrenIfAllowed]; }];
+		if(loaded) return YES;
+	}
+	return NO;
+}
+//	a page in the list that can be shown: viewable and still in the document
+- (BOOL)_isShownPage:(PGNode *)page passingTest:(BOOL (^)(PGNode *node))test
+{
+	if(!page.isViewable || page.resourceAdapter.isContainer) return NO;
+	PGNode *ancestor = page;
+	while(ancestor.parentNode) ancestor = ancestor.parentNode;
+	return ancestor == self.node && (!test || test(page));
+}
+- (PGNode *)shuffledPageAfter:(PGNode *)node forward:(BOOL)forward passingTest:(BOOL (^)(PGNode *node))test
+{
+	[self _updateShuffledPagesAfter:node];
+	NSUInteger i = node ? [_shuffledPages indexOfObjectIdenticalTo:node] : NSNotFound;
+	if(i == NSNotFound) return [self shuffledPageFirst:forward passingTest:test];
+	for(;;) {
+		if(forward) {
+			while(++i < _shuffledPages.count) if([self _isShownPage:_shuffledPages[i] passingTest:test]) return _shuffledPages[i];
+			//	the end: the pages of a folder or archive that wasn't loaded yet
+			if(![self _loadRandomDeferredContainerPassingTest:test]) return nil;
+			[self _updateShuffledPagesAfter:node];
+			i = [_shuffledPages indexOfObjectIdenticalTo:node];
+			if(i == NSNotFound) return [self shuffledPageFirst:YES passingTest:test];
+		} else {
+			while(i-- > 0) if([self _isShownPage:_shuffledPages[i] passingTest:test]) return _shuffledPages[i];
+			return nil;
+		}
+	}
+}
+//	pages that are shown again (eg, by Undo) go right after the current page
+- (void)_moveShuffledPages:(NSArray<PGNode *> *)pages afterPage:(PGNode *)current
+{
+	if(!self.shufflesAllPages || !_shuffledPages) return;
+	[self _updateShuffledPagesAfter:current];
+	for(PGNode *const page in pages.reverseObjectEnumerator) {
+		NSUInteger const i = [_shuffledPages indexOfObjectIdenticalTo:page];
+		if(i == NSNotFound || page == current) continue;
+		[_shuffledPages removeObjectAtIndex:i];
+		NSUInteger const c = current ? [_shuffledPages indexOfObjectIdenticalTo:current] : NSNotFound;
+		[_shuffledPages insertObject:page atIndex:c == NSNotFound ? 0 : c + 1];
+	}
+}
+- (NSUInteger)shuffledIndexOfPage:(PGNode *)node
+{
+	if(!node) return NSNotFound;
+	[self _updateShuffledPagesAfter:node];
+	return [_shuffledPages indexOfObjectIdenticalTo:node];
+}
+- (PGNode *)shuffledPageFirst:(BOOL)first passingTest:(BOOL (^)(PGNode *node))test
+{
+	[self _updateShuffledPagesAfter:nil];
+	if(first) {
+		for(PGNode *const page in _shuffledPages) if([self _isShownPage:page passingTest:test]) return page;
+		return [self _loadRandomDeferredContainerPassingTest:test] ? [self shuffledPageFirst:YES passingTest:test] : nil;
+	}
+	//	the last page of the list so far (not loading every folder and archive)
+	for(PGNode *const page in _shuffledPages.reverseObjectEnumerator) if([self _isShownPage:page passingTest:test]) return page;
+	return nil;
 }
 
 //	MARK: -	2026/10/28 added: changes to the files that can be undone
@@ -411,7 +553,10 @@ NSString *const PGDocumentUpdateRecursivelyKey = @"PGDocumentUpdateRecursively";
 					PGResourceAdapter *const adapter = parent.resourceAdapter;
 					if(!failed && adapter.isContainer) failed = [(PGContainerAdapter *)adapter childForIdentifier:URL.PG_resourceIdentifier];
 				}
-				if(failed) [self.displayController activateNode:failed];
+				if(failed) {
+					[self _moveShuffledPages:@[failed] afterPage:self.displayController.activeNode];	//	2026/12/10 added
+					[self.displayController activateNode:failed];
+				}
 			}
 			if(!trashURLs.count) return;
 			//	the folder of each file is kept so it can be rescanned when it's put back
@@ -448,6 +593,7 @@ NSString *const PGDocumentUpdateRecursivelyKey = @"PGDocumentUpdateRecursively";
 			[document moveNodesToTrash:restored];
 		}];
 		[self.undoManager setActionName:NSLocalizedString(@"Move to Trash", @"Undo action name.")];
+		[self _moveShuffledPages:restored afterPage:self.displayController.activeNode];	//	2026/12/10 added
 		[self.displayController activateNode:restored.firstObject];
 	}
 }
@@ -497,6 +643,7 @@ NSString *const PGDocumentUpdateRecursivelyKey = @"PGDocumentUpdateRecursively";
 }
 - (void)noteSortedChildrenDidChange
 {
+	_shuffledPagesChanged = YES;	//	2026/12/10 added
 	if(self.processingNodes) {
 		_sortedChildrenChanged = YES;
 		return;
@@ -509,6 +656,7 @@ NSString *const PGDocumentUpdateRecursivelyKey = @"PGDocumentUpdateRecursively";
 }
 - (void)noteNodeIsViewableDidChange:(PGNode *)node
 {
+	_shuffledPagesChanged = YES;	//	2026/12/10 added (eg, a folder or archive is viewable while it's loading)
 	if(_node) [self PG_postNotificationName:PGDocumentNodeIsViewableDidChangeNotification userInfo:@{PGDocumentNodeKey: node}];
 }
 - (void)noteNodeThumbnailDidChange:(PGNode *)node recursively:(BOOL)flag
@@ -646,7 +794,10 @@ NSString *const PGDocumentUpdateRecursivelyKey = @"PGDocumentUpdateRecursively";
 - (void)setSortOrder:(PGSortOrder)anOrder
 {
 	if(self.sortOrder != anOrder) {
+		BOOL const wasShufflingAll = self.shufflesAllPages;	//	2026/12/10 added
 		super.sortOrder = anOrder;
+		if(self.shufflesAllPages && !wasShufflingAll) [self reshufflePagesStartingWith:self.displayController.activeNode];
+		else if(!self.shufflesAllPages) _shuffledPages = nil;
 		[self.node noteSortOrderDidChange];
 		[self noteSortedChildrenDidChange];
 	}

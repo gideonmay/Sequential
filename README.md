@@ -67,6 +67,9 @@ macOS 27 or later. Changes compared to chuchusoft's 2.6.0:
   shown much sooner, and ZIP/CBZ archives open faster on slow volumes;
   subfolders and archives are loaded in the background, so the page count
   grows to the total
+- View > Sort > Shuffle All Pages (Command-Option-0): all the pages in one
+  random order, across folders and archives (Shuffle keeps each archive's
+  pages together)
 - Page Down and Page Up go to the next and previous folder or archive
 - File > Open Tagged (Command-Option-O) shows the files, folders and
   archives in a folder that have a Finder tag (eg, "Set of the Day"); from
