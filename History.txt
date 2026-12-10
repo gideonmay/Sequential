@@ -47,6 +47,9 @@
 - the next image (in the direction of the last page turn, also in the
   slideshow) is read in the background while a page is shown, so the page
   turn doesn't wait for the disk or network; PDF pages and unloaded folders and archives aren't read ahead.
+- View > Sort > Shuffle Folders and Archives (Control-Command-0): folders,
+  archives and PDFs in a random order, the pages inside each one by name;
+  Repeat All reshuffles them each round.
 - View > Sort > Shuffle All Pages (Command-Option-0): the pages of all the
   folders and archives in one random order (Shuffle shuffles within each
   folder or archive). Pages read later in the background are put at random

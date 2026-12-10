@@ -337,6 +337,12 @@ PGNodeMenuDelegate(void)
 		case PGSortByKind:         r = [dp1.kindString compare:dp2.kindString]; break;
 		case PGSortShuffle:
 		case PGSortShuffleAll:     return random() & 1 ? NSOrderedAscending : NSOrderedDescending;	//	2026/12/10 PGSortShuffleAll
+		case PGSortShuffleContainers: {	//	2026/12/10 added: the pages of a folder first, by name, then its folders and archives in a random order
+			BOOL const c1 = self.resourceAdapter.isContainer, c2 = node.resourceAdapter.isContainer;
+			if(c1 && c2) return random() & 1 ? NSOrderedAscending : NSOrderedDescending;
+			if(c1 != c2) return c1 ? NSOrderedDescending : NSOrderedAscending;
+			break;	//	by name
+		}
 	}
 	return (NSOrderedSame == r ? [self.identifier.displayName PG_localizedCaseInsensitiveNumericCompare:node.identifier.displayName] : r) * d; // If the actual sort order doesn't produce a distinct ordering, then sort by name too.
 }

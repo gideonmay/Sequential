@@ -69,6 +69,8 @@ macOS 27 or later. Changes compared to chuchusoft's 2.6.0:
   grows to the total
 - the next image is read ahead while a page is shown, so page turns and
   slideshows don't wait for slow volumes
+- View > Sort > Shuffle Folders and Archives (Control-Command-0): the folders
+  and archives in a random order, the pages inside each one in order
 - View > Sort > Shuffle All Pages (Command-Option-0): all the pages in one
   random order, across folders and archives (Shuffle keeps each archive's
   pages together)

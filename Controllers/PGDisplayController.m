@@ -1556,7 +1556,7 @@ PGFinderTagImage(NSColor *color)
 		[doc reshufflePagesStartingWith:nil];
 		return;
 	}
-	if(!(PGSortRepeatMask & o) || (PGSortOrderMask & o) != PGSortShuffle) return;
+	if(!(PGSortRepeatMask & o) || ((PGSortOrderMask & o) != PGSortShuffle && (PGSortOrderMask & o) != PGSortShuffleContainers)) return;	//	2026/12/10 PGSortShuffleContainers
 	[doc.node noteSortOrderDidChange]; // Reshuffle.
 	[doc noteSortedChildrenDidChange];
 }

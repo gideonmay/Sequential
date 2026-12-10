@@ -89,6 +89,7 @@
 "Repeat All" = "Repeat All";
 "Shuffle" = "Shuffle";
 "Shuffle All Pages" = "Shuffle All Pages";	/* 2026/12/10 added */
+"Shuffle Folders and Archives" = "Shuffle Folders and Archives";	/* 2026/12/10 added */
 "Repeat Off" = "Repeat Off";
 
 "Transition" = "Transition";
