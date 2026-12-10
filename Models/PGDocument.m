@@ -381,14 +381,21 @@ NSString *const PGDocumentUpdateRecursivelyKey = @"PGDocumentUpdateRecursively";
 {
 	return (self.sortOrder & PGSortOrderMask) == PGSortShuffleAll;
 }
-//	the viewable pages in the tree that are loaded (without loading others)
+//	the viewable pages in the tree that are loaded (without loading others), by
+//	walking the children (stepping with -sortedViewableNodeNext: looks up each
+//	node's index among its siblings); not folders or archives, which are
+//	viewable while they're loading. Unloaded ones have nil sortedChildren
+static void PGAddLoadedPages(PGNode *node, NSMutableArray<PGNode *> *pages)
+{
+	PGResourceAdapter *const adapter = node.resourceAdapter;
+	if(adapter.isContainer) for(PGNode *const child in ((PGContainerAdapter *)adapter).sortedChildren) PGAddLoadedPages(child, pages);
+	else if(node.isViewable) [pages addObject:node];
+}
 - (NSMutableArray<PGNode *> *)_loadedPages
 {
 	NSMutableArray<PGNode *> *const pages = [NSMutableArray array];
-	PGResourceAdapter *const root = self.node.resourceAdapter;
 	[PGResourceAdapter performWithoutLoadingDeferredContainers:^{
-		for(PGNode *page = [root sortedViewableNodeFirst:YES]; page; page = [page.resourceAdapter sortedViewableNodeNext:YES])
-			if(!page.resourceAdapter.isContainer) [pages addObject:page];	//	not a folder or archive that's viewable while it's loading
+		if(self.node) PGAddLoadedPages(self.node, pages);
 	}];
 	return pages;
 }

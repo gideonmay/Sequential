@@ -1866,11 +1866,14 @@ PGFinderTagImage(NSColor *color)
 	NSArray *const removedChildren = aNotif.userInfo[PGDocumentRemovedChildrenKey];
 	//	2026/12/10 Shuffle All Pages: the next page in the list that isn't removed
 	PGDocument *const doc = self.activeDocument;
-	if(doc.shufflesAllPages && self.activeNode && [removedChildren containsObject:[self.activeNode ancestorThatIsChildOfNode:changedNode]]) {
+	//	(by identity: -[PGNode isEqual:] compares identifiers, resolving their URLs)
+	BOOL (^const isRemovedNode)(PGNode *) = ^BOOL(PGNode *n) {
+		PGNode *const child = [n ancestorThatIsChildOfNode:changedNode];
+		return child && [removedChildren indexOfObjectIdenticalTo:child] != NSNotFound;
+	};
+	if(doc.shufflesAllPages && self.activeNode && isRemovedNode(self.activeNode)) {
 		BOOL (^const filter)(PGNode *) = self._tagFilterTest;
-		BOOL (^const test)(PGNode *) = ^BOOL(PGNode *n) {
-			return ![removedChildren containsObject:[n ancestorThatIsChildOfNode:changedNode]] && (!filter || filter(n));
-		};
+		BOOL (^const test)(PGNode *) = ^BOOL(PGNode *n) { return !isRemovedNode(n) && (!filter || filter(n)); };
 		__block PGNode *next = nil;
 		[PGResourceAdapter performWithoutLoadingDeferredContainers:^{	//	not while nodes are being removed
 			next = [doc shuffledPageAfter:self.activeNode forward:YES passingTest:test];
