@@ -48,6 +48,11 @@
   background (eg, during a slideshow from a slow drive): the Page menu was
   rebuilt, and all the pages counted, for each page that was added, which
   could hold up page transitions for seconds.
+- the Page menu opens at once with many pages: with more than 31 pages it
+  lists only the current page and the 15 before and after it, under a
+  "Partial Page List: 31 of N Pages" header, with each folder or archive
+  named above its pages; it was built from all the pages, which made it
+  very slow to open.
 - the next image (in the direction of the last page turn, also in the
   slideshow) is read in the background while a page is shown, so the page
   turn doesn't wait for the disk or network; PDF pages and unloaded folders

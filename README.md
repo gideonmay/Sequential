@@ -67,6 +67,9 @@ macOS 27 or later. Changes compared to chuchusoft's 2.6.0:
   shown much sooner, and ZIP/CBZ archives open faster on slow volumes;
   subfolders and archives are loaded in the background, so the page count
   grows to the total
+- the Page menu lists only the 15 pages before and after the current page
+  when there are more than 31 (marked "Partial Page List"), so it opens at
+  once with thousands of pages
 - the next image is read ahead while a page is shown, so page turns and
   slideshows don't wait for slow volumes
 - View > Sort > Shuffle Folders and Archives (Control-Command-0): the folders

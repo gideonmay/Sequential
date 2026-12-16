@@ -45,6 +45,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 // Other Sources
 #import "PGFoundationAdditions.h"
 #import "PGGeometry.h"
+#import "PGAppKitAdditions.h"	//	2026/12/16 added
 
 NSString *const PGDocumentWillRemoveNodesNotification          = @"PGDocumentWillRemoveNodes";
 NSString *const PGDocumentSortedNodesDidChangeNotification     = @"PGDocumentSortedNodesDidChange";
@@ -61,7 +62,7 @@ NSString *const PGDocumentUpdateRecursivelyKey = @"PGDocumentUpdateRecursively";
 
 #if __has_feature(objc_arc)
 
-@interface PGDocument ()
+@interface PGDocument () <NSMenuDelegate>	//	2026/12/16 NSMenuDelegate added: builds the Page menu when it opens
 
 @property (nonatomic, strong) PGSubscription *subscription;
 @property (nonatomic, strong) NSMutableArray<PGNode *> *cachedNodes;
@@ -660,10 +661,7 @@ static void PGShuffle(NSMutableArray *array, NSUInteger start)
 		_sortedChildrenChanged = YES;
 		return;
 	}
-	NSInteger const numberOfOtherItems = [PGDocumentController sharedDocumentController].defaultPageMenu.numberOfItems;
-	while(_pageMenu.numberOfItems > numberOfOtherItems) [_pageMenu removeItemAtIndex:numberOfOtherItems];
-	[self.node addToMenu:_pageMenu flatten:YES];
-	if(_pageMenu.numberOfItems > numberOfOtherItems) [_pageMenu insertItem:[NSMenuItem separatorItem] atIndex:numberOfOtherItems];
+	//	2026/12/16 the pages are added to the Page menu when it opens (-menuNeedsUpdate:)
 	[self PG_postNotificationName:PGDocumentSortedNodesDidChangeNotification];
 }
 - (void)noteNodeIsViewableDidChange:(PGNode *)node
@@ -771,6 +769,75 @@ static void PGShuffle(NSMutableArray *array, NSUInteger start)
 	[dc removeDocument:self];
 }
 
+//	MARK: - <NSMenuDelegate>
+
+//	2026/12/16 added: with many pages, building the whole Page menu made it very slow
+//	to open, so it lists only the pages around the current one when there are more.
+static NSUInteger const PGPageMenuPagesAround = 15;
+
+- (PGNode *)_pageMenuPageAfter:(PGNode *)node forward:(BOOL)forward
+{
+	if(self.shufflesAllPages) return [self shuffledPageAfter:node forward:forward passingTest:nil loadingContainers:NO];
+	return [node.resourceAdapter sortedViewableNodeNext:forward];
+}
+- (void)menuNeedsUpdate:(NSMenu *)menu
+{
+	if(menu != _pageMenu) return;
+	NSInteger const numberOfOtherItems = [PGDocumentController sharedDocumentController].defaultPageMenu.numberOfItems;
+	while(_pageMenu.numberOfItems > numberOfOtherItems) [_pageMenu removeItemAtIndex:numberOfOtherItems];
+
+	PGNode *current = self.displayController.activeNode;
+	if(!current.isViewable) current = nil;
+	NSMutableArray<PGNode *> *const pages = [NSMutableArray array];
+	__block BOOL moreBefore = NO, moreAfter = NO;
+	if(current) [PGResourceAdapter performWithoutLoadingDeferredContainers:^{
+		[pages addObject:current];
+		PGNode *node = current;
+		for(NSUInteger i = 0; (node = [self _pageMenuPageAfter:node forward:NO]); i++) {
+			if(i == PGPageMenuPagesAround) { moreBefore = YES; break; }
+			[pages insertObject:node atIndex:0];
+		}
+		node = current;
+		for(NSUInteger i = 0; (node = [self _pageMenuPageAfter:node forward:YES]); i++) {
+			if(i == PGPageMenuPagesAround) { moreAfter = YES; break; }
+			[pages addObject:node];
+		}
+	}];
+
+	if(!moreBefore && !moreAfter) {
+		//	all the pages fit: the whole tree, as before
+		[self.node addToMenu:_pageMenu flatten:YES];
+	} else {
+		NSUInteger const count = self.node.resourceAdapter.viewableNodeCount;
+		NSString *const title = [NSString stringWithFormat:NSLocalizedString(@"Partial Page List: %lu of %lu Pages", @"Page menu header when it lists only the pages around the current one."), (unsigned long)pages.count, (unsigned long)count];
+		[_pageMenu addItem:[NSMenuItem sectionHeaderWithTitle:title]];
+		if(moreBefore) [_pageMenu addItem:[self _pageMenuNoteItem:NSLocalizedString(@"⋯ earlier pages not listed", @"Page menu, partial list.")]];
+		PGNode *parent = nil;
+		for(PGNode *const page in pages) {
+			if(page.parentNode != parent) {
+				parent = page.parentNode;
+				//	the folder or archive, since pages from several can be listed
+				if(parent && parent != self.node) [_pageMenu addItem:[NSMenuItem sectionHeaderWithTitle:parent.identifier.displayName ?: @""]];
+			}
+			NSMenuItem *const item = page.menuItem;
+			[item PG_removeFromMenu];
+			[_pageMenu addItem:item];
+		}
+		if(moreAfter) [_pageMenu addItem:[self _pageMenuNoteItem:NSLocalizedString(@"⋯ later pages not listed", @"Page menu, partial list.")]];
+	}
+	if(_pageMenu.numberOfItems > numberOfOtherItems) [_pageMenu insertItem:[NSMenuItem separatorItem] atIndex:numberOfOtherItems];
+}
+- (NSMenuItem *)_pageMenuNoteItem:(NSString *)title
+{
+	NSMenuItem *const item = [[NSMenuItem alloc] initWithTitle:title action:NULL keyEquivalent:@""];
+	item.enabled = NO;
+	return item;
+}
+- (void)menuWillOpen:(NSMenu *)menu
+{
+	[PGNodeMenuDelegate() menuWillOpen:menu];	//	Finder tags
+}
+
 //	MARK: - PGPrefObject
 
 - (void)setShowsInfo:(BOOL)flag
@@ -833,7 +900,7 @@ static void PGShuffle(NSMutableArray *array, NSUInteger start)
 	if((self = [super init])) {
 		_pageMenu = [[PGDocumentController sharedDocumentController].defaultPageMenu copy];
 		[_pageMenu addItem:[NSMenuItem separatorItem]];
-		_pageMenu.delegate = PGNodeMenuDelegate();	//	2026/11/02 added: Finder tags
+		_pageMenu.delegate = self;	//	2026/12/16 was PGNodeMenuDelegate() (2026/11/02 added: Finder tags)
 		_cachedNodes = [NSMutableArray new];
 		_operationQueue = [[NSOperationQueue alloc] init];
 		_operationQueue.maxConcurrentOperationCount = 2; // Our operations (thumbnail generation) are usually IO-bound, so too much concurrency is detrimental to performance.

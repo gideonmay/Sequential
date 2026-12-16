@@ -142,3 +142,9 @@
 "Choose" = "Choose";
 "Play Video" = "Play Video";
 "Pause Video" = "Pause Video";
+
+/* 2026/12/16 Page menu header when it lists only the pages around the current one. */
+"Partial Page List: %lu of %lu Pages" = "Partial Page List: %lu of %lu Pages";
+/* Page menu, partial list. */
+"⋯ earlier pages not listed" = "⋯ earlier pages not listed";
+"⋯ later pages not listed" = "⋯ later pages not listed";
