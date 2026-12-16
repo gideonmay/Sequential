@@ -532,10 +532,16 @@ static NSMutableDictionary<NSString *, XADArchive *> *PGParsedArchives;
 			return [self.node fallbackFromFailedAdapter:self]; // TODO: Return an appropriate error.
 	}
 	NSMutableIndexSet* indexSet = [NSMutableIndexSet indexSetWithIndexesInRange:NSMakeRange(0, _archive.numberOfEntries)];
+	//	2026/12/16 batched, like a folder's scan: else the document rebuilt its
+	//	Page menu for each page of the archive (seconds on the main thread for
+	//	large archives, which stalled slideshows and page transitions)
+	PGDocument *const document = self.document;
+	document.processingNodes = YES;
 	NSArray *const children = [self nodesUnderPath:[_archive PG_commonRootPath]
 									 parentAdapter:self
 								  remainingIndexes:indexSet];
 	[self setUnsortedChildren:children presortedOrder:PGUnsorted];
+	document.processingNodes = NO;
 	[self.node loadFinishedForAdapter:self];
 }
 

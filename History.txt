@@ -44,6 +44,10 @@
   files, folders and archives in a folder that have a Finder tag (eg,
   sequential-tag "Set of the Day" ~/Comics); symbolic links in folders are
   followed.
+- the window no longer stalls while folders and archives load in the
+  background (eg, during a slideshow from a slow drive): the Page menu was
+  rebuilt, and all the pages counted, for each page that was added, which
+  could hold up page transitions for seconds.
 - the next image (in the direction of the last page turn, also in the
   slideshow) is read in the background while a page is shown, so the page
   turn doesn't wait for the disk or network; PDF pages and unloaded folders

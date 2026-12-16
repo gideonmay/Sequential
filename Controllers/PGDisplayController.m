@@ -213,6 +213,7 @@ SetControlAttributedStringValue(NSControl *c, NSAttributedString *anObject) {
 @property (nonatomic, strong) PGNode *readAheadNode;	//	2026/12/10 added: the next page being read ahead
 @property (nonatomic, strong) id readAheadObserver;	//	2026/12/10 added: its PGNodeReadyForViewingNotification (a block observer, so -PG_removeObserver:name: for the active node can't remove it, nor it the active node's)
 @property (nonatomic, assign) PGReadAheadState readAheadState;	//	2026/12/10 added
+@property (nonatomic, assign) BOOL documentUIUpdatePending;	//	2026/12/16 added
 
 - (NSBitmapImageRep *)_snapshotForPageTransition;	//	2026/10/28 added
 - (void)_runPageTransitionFromSnapshot:(NSBitmapImageRep *)before;	//	2026/10/28 added
@@ -234,6 +235,7 @@ SetControlAttributedStringValue(NSControl *c, NSAttributedString *anObject) {
 - (BOOL)_nodeMatchesTagFilter:(PGNode *)node;	//	2026/10/28 added
 - (BOOL (^)(PGNode *))_tagFilterTest;	//	2026/12/10 added: nil without a tag filter
 - (void)_preloadNextPage;	//	2026/12/10 added
+- (void)_setNeedsDocumentUIUpdate;	//	2026/12/16 added
 - (void)_setReadAheadNode:(PGNode *)node state:(PGReadAheadState)state;	//	2026/12/10 added
 - (void)_performLoadingDeferredArchives:(void (^)(void))block;	//	2026/10/28 added
 - (BOOL)_tryToGoForward:(BOOL)forward allowAlerts:(BOOL)flag;	//	2026/10/28 added
@@ -1909,11 +1911,10 @@ PGFinderTagImage(NSColor *color)
 }
 - (void)documentSortedNodesDidChange:(NSNotification *)aNotif
 {
-	[self documentShowsInfoDidChange:nil];
-	[self documentShowsThumbnailsDidChange:nil];
+	[self _setNeedsDocumentUIUpdate];	//	2026/12/16 was done here each time
 	if(!self.activeNode) {
 		if(!_gettingInitialNode) [self setActiveNode:[self.activeDocument.node.resourceAdapter sortedViewableNodeFirst:YES] forward:YES];	//	2026/12/08 added the test
-	} else [self _updateNodeIndex];
+	}
 }
 - (void)documentNodeDisplayNameDidChange:(NSNotification *)aNotif
 {
@@ -1929,11 +1930,25 @@ PGFinderTagImage(NSColor *color)
 	} else if(self.activeNode == node) {
 		if(!node.isViewable && ![self tryToGoForward:YES allowAlerts:NO] && ![self tryToGoForward:NO allowAlerts:NO]) [self setActiveNode:[self.activeDocument.node.resourceAdapter sortedViewableNodeFirst:YES] forward:YES];
 	}
-	if(aNotif) {
-		[self documentShowsInfoDidChange:nil];
-		[self documentShowsThumbnailsDidChange:nil];
-		[self _updateNodeIndex];
-	}
+	if(aNotif) [self _setNeedsDocumentUIUpdate];	//	2026/12/16 once for all the pages of a folder or archive
+}
+//	2026/12/16 added: the info, thumbnails and page number after the document's
+//	pages change, once per run loop turn: loading a folder or archive in the
+//	background posts a notification for each page, and each update validated the
+//	Page menu and redrew the image, which stalled slideshows and page transitions
+- (void)_setNeedsDocumentUIUpdate
+{
+	if(_documentUIUpdatePending) return;
+	_documentUIUpdatePending = YES;
+	__weak PGDisplayController *const weakSelf = self;
+	dispatch_async(dispatch_get_main_queue(), ^{
+		PGDisplayController *const strongSelf = weakSelf;
+		if(!strongSelf) return;
+		strongSelf.documentUIUpdatePending = NO;
+		[strongSelf documentShowsInfoDidChange:nil];
+		[strongSelf documentShowsThumbnailsDidChange:nil];
+		if(strongSelf.activeNode) [strongSelf _updateNodeIndex];
+	});
 }
 - (void)documentBaseOrientationDidChange:(NSNotification *)aNotif
 {
